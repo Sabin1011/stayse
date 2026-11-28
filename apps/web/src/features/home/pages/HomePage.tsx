@@ -1,15 +1,60 @@
 import { ArrowRight, Compass, ShieldCheck, Sparkles, BadgeCheck } from "lucide-react";
 import SiteNavbar from "../components/SiteNavbar";
 import SearchPanel from "../components/SearchPanel";
-import PropertyCard from "../components/PropertyCard";
+import PropertyCard from "../../../components/PropertyCard";
 import SiteFooter from "../components/SiteFooter";
-import { destinations, properties } from "../data/mockProperties";
+import { useEffect, useState } from "react";
+import { getPublishedProperties } from "../../../services/api/propertyApi";
+import type { PropertyRecord } from "../../../features/host/types/property.types";
+import { destinations } from "../data/mockProperties";
 
 import { Link } from "react-router-dom";
 
 const HERO = "https://images.unsplash.com/photo-1601918774946-25832a4be0d6?auto=format&fit=crop&w=2200&q=90";
 
 export default function HomePage() {
+
+  const [properties, setProperties] = useState<PropertyRecord[]>([]);
+const [isLoading, setIsLoading] = useState(true);
+const [error, setError] = useState<string | null>(null);
+const [reloadKey, setReloadKey] = useState(0);
+
+useEffect(() => {
+  let isActive = true;
+
+  const fetchProperties = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const response = await getPublishedProperties();
+
+      if (isActive) {
+        setProperties(response.properties);
+      }
+    } catch (err) {
+      if (isActive) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load properties. Please try again.",
+        );
+      }
+    } finally {
+      if (isActive) {
+        setIsLoading(false);
+      }
+    }
+  };
+
+  fetchProperties();
+
+  return () => {
+    isActive = false;
+  };
+}, [reloadKey]);
+
+
   return (
     <div className="min-h-screen bg-background text-text">
       <SiteNavbar />
@@ -45,9 +90,62 @@ export default function HomePage() {
             <div><p className="text-xs font-bold uppercase tracking-[1.8px] text-accent">Handpicked for you</p><h2 className="mt-2 text-2xl font-extrabold tracking-tight text-text sm:text-3xl">Stays guests love</h2><p className="mt-2 text-sm text-text-secondary">A few beautiful places to get your plans started.</p></div>
             <span className="inline-flex w-fit items-center gap-2 rounded-full bg-surface-secondary px-3 py-2 text-xs font-semibold text-primary"><Compass size={15} /> Curated collection</span>
           </div>
-          <div className="grid grid-cols-1 gap-x-5 gap-y-9 sm:grid-cols-2 lg:grid-cols-3 xl:gap-x-6">
-            {properties.map((property) => <PropertyCard key={property.id} property={property} />)}
-          </div>
+            {isLoading ? (
+              <div className="grid grid-cols-1 gap-x-5 gap-y-9 sm:grid-cols-2 lg:grid-cols-3 xl:gap-x-6">
+                {[1, 2, 3].map((item) => (
+                  <div
+                    key={item}
+                    className="animate-pulse overflow-hidden rounded-2xl border border-border bg-surface"
+                  >
+                    <div className="h-60 bg-slate-200 dark:bg-slate-800" />
+
+                    <div className="space-y-3 p-5">
+                      <div className="h-5 w-3/4 rounded bg-slate-200 dark:bg-slate-800" />
+                      <div className="h-4 w-1/2 rounded bg-slate-200 dark:bg-slate-800" />
+                      <div className="h-4 w-full rounded bg-slate-200 dark:bg-slate-800" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : error ? (
+              <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center dark:border-red-900 dark:bg-red-950/20">
+                <p className="font-semibold text-red-700 dark:text-red-400">
+                  Unable to load properties
+                </p>
+
+                <p className="mt-2 text-sm text-red-600 dark:text-red-300">
+                  {error}
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => setReloadKey((value) => value + 1)}
+                  className="mt-5 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white hover:bg-primary-hover"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : properties.length > 0 ? (
+              <div className="grid grid-cols-1 gap-x-5 gap-y-9 sm:grid-cols-2 lg:grid-cols-3 xl:gap-x-6">
+                {properties.map((property) => (
+                  <PropertyCard
+                    key={property.props.id}
+                    property={property}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-border bg-surface p-12 text-center">
+                <h3 className="text-lg font-bold text-text">
+                  No stays available yet
+                </h3>
+
+                <p className="mt-2 text-sm text-text-secondary">
+                  We're working on bringing you some wonderful places to stay.
+                  Please check back soon.
+                </p>
+              </div>
+            )}
         </section>
 
         <section id="why-stayse" className="mx-auto max-w-7xl px-5 pt-20 sm:px-8 sm:pt-24">

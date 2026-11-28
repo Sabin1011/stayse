@@ -1,7 +1,11 @@
 
 import { useState } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
-import { LayoutDashboard, FileCheck2 } from "lucide-react";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import {
+  LayoutDashboard,
+  FileCheck2,
+  Building2,
+} from "lucide-react";
 
 import DashboardSidebar, {
   type DashboardNavItem,
@@ -18,11 +22,24 @@ const navigationItems: DashboardNavItem[] = [
     icon: <LayoutDashboard size={19} />,
   },
   {
+    label: "My Properties",
+    path: "/host/properties",
+    icon: <Building2 size={19} />,
+  },
+  {
     label: "Host Application",
     path: "/host/application",
     icon: <FileCheck2 size={19} />,
   },
 ];
+
+function getHostPageTitle(pathname: string): string {
+  if (pathname === "/host/dashboard") return "Host Dashboard";
+  if (pathname.startsWith("/host/properties")) return "My Properties";
+  if (pathname.startsWith("/host/application")) return "Host Application";
+
+  return "Host Workspace";
+}
 
 export default function HostLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -30,13 +47,13 @@ export default function HostLayout() {
   const user = useAppSelector((state) => state.auth.user);
   const logout = useLogout();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleLogout = async () => {
     try {
       await logout();
     } catch {
-      // Local credentials are cleared by the logout hook
-      // even if the server logout request fails.
+      // Local credentials are cleared by the logout hook.
     } finally {
       navigate("/login", { replace: true });
     }
@@ -56,9 +73,9 @@ export default function HostLayout() {
         onClose={() => setIsSidebarOpen(false)}
       />
 
-      <div className="min-h-screen lg:pl-[260px]">
+      <div className="min-h-screen lg:pl-[304px]">
         <DashboardHeader
-          title="Host Dashboard"
+          title={getHostPageTitle(location.pathname)}
           userName={user?.fullName ?? "Host"}
           userEmail={user?.email}
           onMenuClick={() => setIsSidebarOpen(true)}
@@ -67,7 +84,7 @@ export default function HostLayout() {
           onModeSwitch={handleSwitchToGuest}
         />
 
-        <main className="mx-auto w-full max-w-[1600px] p-5 sm:p-7 lg:p-9">
+        <main className="mx-auto w-full max-w-[1600px] px-3 pb-7 pt-5 sm:px-5 lg:px-7 lg:pt-6">
           <Outlet />
         </main>
       </div>

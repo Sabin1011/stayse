@@ -6,6 +6,12 @@ import adminHostApplicationRoutes from "./presentation/routes/admin-host-applica
 
 import { errorHandler } from "./presentation/middleware/error-handler.middleware.js";
 
+import propertyRoutes from "./presentation/routes/property.routes.js";
+
+import adminPropertyRoutes from "./presentation/routes/admin-property.routes.js";
+
+import publicPropertyRoutes from "./presentation/routes/public-property.routes.js";
+
 const app = express();
 
 app.use(express.json());
@@ -22,6 +28,13 @@ app.use("/host-applications", hostApplicationRoutes);
 
 // Admin host application routes
 app.use("/admin/host-applications", adminHostApplicationRoutes);
+
+app.use("/properties/public", publicPropertyRoutes);
+
+app.use("/properties", propertyRoutes);
+
+app.use("/admin/properties", adminPropertyRoutes);
+
 
 // Centralized error handler — MUST be registered after all routes
 app.use(errorHandler);

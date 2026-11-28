@@ -20,7 +20,7 @@ export const uploadHostApplicationDocument = async (
 
   const response =
     await axiosInstance.post<UploadHostApplicationDocumentResponse>(
-      "/properties/host-applications/documents",
+      "/host-applications/documents",
       formData,
       {
         headers: {
@@ -37,7 +37,7 @@ export const submitHostApplication = async (
 ): Promise<SubmitHostApplicationResponse> => {
   const response =
     await axiosInstance.post<SubmitHostApplicationResponse>(
-      "/properties/host-applications",
+      "/host-applications",
       data
     );
 
@@ -49,7 +49,7 @@ export const updateAndResubmitHostApplication = async (
 ): Promise<UpdateHostApplicationResponse> => {
   const response =
     await axiosInstance.put<UpdateHostApplicationResponse>(
-      "/properties/host-applications/me",
+      "/host-applications/me",
       data
     );
 
@@ -61,7 +61,7 @@ export const getMyHostApplication =
     try {
       const response =
         await axiosInstance.get<GetMyHostApplicationResponse>(
-          "/properties/host-applications/me"
+          "/host-applications/me"
         );
 
       return response.data;

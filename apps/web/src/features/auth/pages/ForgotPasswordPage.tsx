@@ -33,32 +33,36 @@ function ForgotPasswordPage() {
     },
   });
 
-  const onSubmit = async (data: ForgotPasswordFormValues) => {
-    setApiError("");
+const onSubmit = async (data: ForgotPasswordFormValues) => {
+  setApiError("");
 
-    try {
-      const response = await requestPasswordResetOtp({
-        email: data.email.trim().toLowerCase(),
-      });
+  const email = data.email.trim().toLowerCase();
 
-      navigate("/verify-reset-otp", {
-        state: {
-          email: data.email.trim().toLowerCase(),
-          message: response.message,
-        },
-      });
-    } catch (error) {
-      if (axios.isAxiosError(error)) {
-        setApiError(
-          error.response?.data?.error?.message ??
-            error.response?.data?.message ??
-            "Unable to process your request. Please try again.",
-        );
-      } else {
-        setApiError("Something went wrong. Please try again.");
-      }
+  try {
+    const response = await requestPasswordResetOtp({ email });
+
+    navigate("/verify-reset-otp", {
+      replace: true,
+      state: {
+        email,
+        message: response.message,
+      },
+    });
+  } catch (error: unknown) {
+    if (axios.isAxiosError(error)) {
+      const message =
+        error.response?.data?.error?.message ??
+        error.response?.data?.message;
+
+      setApiError(
+        message || "Unable to process your request. Please try again.",
+      );
+    } else {
+      setApiError("Something went wrong. Please try again.");
     }
-  };
+  }
+};
+
 
   return (
     <AuthLayout

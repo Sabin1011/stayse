@@ -46,6 +46,9 @@ import type { AssignUserRoleController } from "../controllers/assign-user-role.c
 
 import { internalServiceAuth } from "../middlewares/internal-service-auth.middleware.js";
 
+import type { RequestEmailChangeOtpController } from "../controllers/request-email-change-otp.controller.js";
+import type { VerifyEmailChangeOtpController } from "../controllers/verify-email-change-otp.controller.js";
+
 export function createAuthRoutes(
   registerUser: RegisterUser,
   emailSender: EmailSender,
@@ -65,6 +68,8 @@ export function createAuthRoutes(
   updateUserProfile: UpdateUserProfileUseCase,
   uploadProfileImage: UploadProfileImageUseCase,
   assignUserRoleController: AssignUserRoleController,
+  requestEmailChangeOtpController: RequestEmailChangeOtpController,
+  verifyEmailChangeOtpController: VerifyEmailChangeOtpController,
 ): Router {
   const router = Router();
 
@@ -78,6 +83,7 @@ export function createAuthRoutes(
   const googleSignInController = new GoogleSignInController(googleSignIn);
   const updateUserProfileController = new UpdateUserProfileController(updateUserProfile,);
   const uploadProfileImageController =new UploadProfileImageController(uploadProfileImage);
+
 
 
   router.post("/register", registerUserController.handle);
@@ -119,5 +125,18 @@ export function createAuthRoutes(
     internalServiceAuth,
     assignUserRoleController.handle,
   );
+
+  router.post(
+    "/change-email/request",
+    authenticateMiddleware.handle,
+    requestEmailChangeOtpController.handle,
+  );
+
+  router.post(
+    "/change-email/verify",
+    authenticateMiddleware.handle,
+    verifyEmailChangeOtpController.handle,
+  );
+
   return router;
 }

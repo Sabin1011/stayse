@@ -6,6 +6,7 @@ import type { OtpHasher } from "../interfaces/security/otp-hasher.interface.js";
 import type { EmailSender } from "../interfaces/email/email-sender.interface.js";
 
 import { VerificationChallenge } from "../../domain/entities/verification-challenge.entity.js";
+import { AppError } from "../errors/app-error.js";
 
 export interface RequestPasswordResetOtpInput {
   email: string;
@@ -25,15 +26,23 @@ export class RequestPasswordResetOtp {
 
     const user = await this.userRepository.findByEmail(email);
 
-    // Always return a generic response for ineligible accounts.
-    if (
-      !user ||
-      user.status !== "active" ||
-      !user.isEmailVerified ||
-      !user.id
-    ) {
-      return;
-    }
+  // Explicitly inform the frontend when no account exists.
+  if (!user) {
+    throw new AppError(
+      "No account found with this email address.",
+      "USER_NOT_FOUND",
+    );
+  }
+
+  // Keep the existing generic response for accounts
+  // that are not eligible for password recovery.
+  if (
+    user.status !== "active" ||
+    !user.isEmailVerified ||
+    !user.id
+  ) {
+    return;
+  }
 
     // Enforce the 30-second resend cooldown.
     const latestChallenge =

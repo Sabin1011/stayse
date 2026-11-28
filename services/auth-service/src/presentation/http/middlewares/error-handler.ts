@@ -16,15 +16,21 @@ export const errorHandler: ErrorRequestHandler = (
       "EMAIL_ALREADY_EXISTS",
     ]);
 
+    const notFoundErrors = new Set([
+      "USER_NOT_FOUND",
+    ]);
+
     const tooManyRequestsErrors = new Set([
       "OTP_RESEND_COOLDOWN",
     ]);
 
     const statusCode = conflictErrors.has(error.code)
       ? 409
-      : tooManyRequestsErrors.has(error.code)
-        ? 429
-        : 400;
+      : notFoundErrors.has(error.code)
+        ? 404
+        : tooManyRequestsErrors.has(error.code)
+          ? 429
+          : 400;
 
     res.status(statusCode).json({
       error: {

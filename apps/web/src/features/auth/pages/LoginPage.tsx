@@ -27,8 +27,6 @@ import {
   getCurrentUser,
 } from "../../../services/api/authApi";
 
-import { store } from "../../../app/store/store";
-
 function LoginPage() {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
@@ -52,18 +50,19 @@ function LoginPage() {
   });
 
   const completeLogin = async (accessToken: string) => {
-    console.log("Received access token:", !!accessToken);
+    if (!accessToken) {
+      throw new Error("Authentication token was not received.");
+    }
 
     dispatch(setAccessToken(accessToken));
-
-    console.log(
-      "Redux access token:",
-      !!store.getState().auth.accessToken,
-    );
 
     try {
       const currentUserResponse = await getCurrentUser();
       const currentUser = currentUserResponse.user;
+
+      if (!currentUser) {
+        throw new Error("Unable to retrieve your account details.");
+      }
 
       dispatch(setUser(currentUser));
 
@@ -72,7 +71,6 @@ function LoginPage() {
       } else {
         navigate("/", { replace: true });
       }
-      
     } catch (error) {
       dispatch(setAccessToken(""));
       throw error;
@@ -111,7 +109,13 @@ function LoginPage() {
 
     try {
       const response = await googleSignIn({ idToken });
-      await completeLogin(response.data.accessToken);
+
+      if (!response.success || !response.accessToken) {
+        throw new Error(response.message || "Google sign-in failed.");
+      }
+
+      await completeLogin(response.accessToken);
+
     } catch (error) {
       console.error("Google sign-in failed:", error);
 

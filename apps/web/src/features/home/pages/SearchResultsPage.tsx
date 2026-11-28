@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import {
@@ -5,166 +6,145 @@ import {
   ArrowUpDown,
   MapPin,
   SlidersHorizontal,
-  Star,
   X,
-  Heart,
   Check,
 } from "lucide-react";
 
-import { properties } from "../data/mockProperties";
-import type { StayProperty } from "../data/mockProperties";
+import PropertyCard from "../../../components/PropertyCard";
+import {
+  searchPublishedProperties,
+} from "../../../services/api/propertyApi";
+import type { PropertyRecord } from "../../host/types/property.types";
 
 import SearchEditPanel from "../components/SearchEditPanel";
 
+type SortOption = "recommended" | "price-low" | "price-high";
 
-type SortOption = "recommended" | "price-low" | "price-high" | "rating";
-
-const categories = [
-  "All",
-  ...new Set(properties.map((property) => property.category)),
-];
-
-function PropertyCard({ property }: { property: StayProperty }) {
-  const [isFavourite, setIsFavourite] = useState(false);
-
-  return (
-    <article className="group overflow-hidden rounded-2xl border border-slate-200 bg-white transition duration-300 hover:-translate-y-1 hover:shadow-xl dark:border-slate-700 dark:bg-slate-900">
-      <div className="relative h-56 overflow-hidden">
-        <img
-          src={property.image}
-          alt={property.title}
-          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-        />
-
-        {property.badge && (
-          <span className="absolute left-4 top-4 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow">
-            {property.badge}
-          </span>
-        )}
-
-        <button
-          type="button"
-          onClick={() => setIsFavourite((value) => !value)}
-          aria-label={isFavourite ? "Remove from favourites" : "Add to favourites"}
-          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-slate-600 shadow transition hover:scale-110"
-        >
-          <Heart
-            size={18}
-            className={isFavourite ? "fill-rose-500 text-rose-500" : ""}
-          />
-        </button>
-      </div>
-
-      <div className="p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-              {property.category}
-            </p>
-
-            <h3 className="mt-1 text-lg font-bold text-slate-900 dark:text-white">
-              {property.title}
-            </h3>
-
-            <p className="mt-1 flex items-center gap-1 text-sm text-slate-500 dark:text-slate-400">
-              <MapPin size={14} />
-              {property.location}
-            </p>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1 text-sm font-bold text-slate-800 dark:text-white">
-            <Star size={15} className="fill-amber-400 text-amber-400" />
-            {property.rating}
-          </div>
-        </div>
-
-        <div className="my-4 border-t border-slate-100 dark:border-slate-700" />
-
-        <div className="flex items-center justify-between">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {property.reviews} reviews
-          </p>
-
-          <p className="text-lg font-extrabold text-slate-900 dark:text-white">
-            ₹{property.price.toLocaleString("en-IN")}
-            <span className="text-xs font-normal text-slate-500">
-              {" "}/ night
-            </span>
-          </p>
-        </div>
-      </div>
-    </article>
-  );
-}
+const DEFAULT_MAX_PRICE = 10000;
 
 export default function SearchResultsPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const destination = searchParams.get("destination") || "";
+  const destination = searchParams.get("destination")?.trim() || "";
+
+  const adults = Number(searchParams.get("adults") || 2);
+  const children = Number(searchParams.get("children") || 0);
+  const guests = adults + children;
 
   const previousDestination = useRef(destination);
 
-    useEffect(() => {
-    if (previousDestination.current !== destination) {
-        setMaxPrice(10000);
-        setSelectedCategory("All");
-        setMinimumRating(0);
-        setSortBy("recommended");
+  const [properties, setProperties] = useState<PropertyRecord[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-        previousDestination.current = destination;
-    }
-    }, [destination]);
-
-  const [maxPrice, setMaxPrice] = useState(10000);
+  const [maxPrice, setMaxPrice] = useState(DEFAULT_MAX_PRICE);
   const [selectedCategory, setSelectedCategory] = useState("All");
-  const [minimumRating, setMinimumRating] = useState(0);
   const [sortBy, setSortBy] = useState<SortOption>("recommended");
   const [showMobileFilters, setShowMobileFilters] = useState(false);
 
-  const filteredProperties = useMemo(() => {
-    let result = properties.filter((property) =>
-      property.location.toLowerCase().includes(destination.toLowerCase())
-    );
+  // Reset filters when the destination changes.
+  useEffect(() => {
+    if (previousDestination.current !== destination) {
+      setMaxPrice(DEFAULT_MAX_PRICE);
+      setSelectedCategory("All");
+      setSortBy("recommended");
 
-    result = result.filter((property) => property.price <= maxPrice);
+      previousDestination.current = destination;
+    }
+  }, [destination]);
+
+  // Fetch published properties from the Property Service.
+  useEffect(() => {
+    let isActive = true;
+
+    const fetchProperties = async () => {
+      try {
+        setIsLoading(true);
+        setError(null);
+
+        const response = await searchPublishedProperties({
+          ...(destination ? { city: destination } : {}),
+          ...(Number.isFinite(guests) && guests > 0 ? { guests } : {}),
+        });
+
+        if (isActive) {
+          setProperties(response.properties ?? []);
+        }
+      } catch (err) {
+        console.error("Failed to fetch search results:", err);
+
+        if (isActive) {
+          setProperties([]);
+          setError(
+            "We couldn't load properties right now. Please try again.",
+          );
+        }
+      } finally {
+        if (isActive) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    fetchProperties();
+
+    return () => {
+      isActive = false;
+    };
+  }, [destination, guests]);
+
+  // Property types available in the fetched results.
+  const categories = useMemo(() => {
+    const types = properties
+      .map((property) => property.props.basicDetails.propertyType)
+      .filter(Boolean);
+
+    return ["All", ...Array.from(new Set(types))];
+  }, [properties]);
+
+  // Apply frontend filters and sorting.
+  const filteredProperties = useMemo(() => {
+    let result = properties.filter(
+      (property) =>
+        property.props.pricing.pricePerNight <= maxPrice,
+    );
 
     if (selectedCategory !== "All") {
       result = result.filter(
-        (property) => property.category === selectedCategory
-      );
-    }
-
-    if (minimumRating > 0) {
-      result = result.filter(
-        (property) => property.rating >= minimumRating
+        (property) =>
+          property.props.basicDetails.propertyType === selectedCategory,
       );
     }
 
     switch (sortBy) {
       case "price-low":
-        result.sort((a, b) => a.price - b.price);
+        result.sort(
+          (a, b) =>
+            a.props.pricing.pricePerNight -
+            b.props.pricing.pricePerNight,
+        );
         break;
 
       case "price-high":
-        result.sort((a, b) => b.price - a.price);
-        break;
-
-      case "rating":
-        result.sort((a, b) => b.rating - a.rating);
+        result.sort(
+          (a, b) =>
+            b.props.pricing.pricePerNight -
+            a.props.pricing.pricePerNight,
+        );
         break;
 
       default:
-        result.sort((a, b) => b.rating - a.rating);
+        // The API already returns properties ordered by newest first.
+        break;
     }
 
     return result;
-  }, [destination, maxPrice, selectedCategory, minimumRating, sortBy]);
+  }, [properties, maxPrice, selectedCategory, sortBy]);
 
   const clearFilters = () => {
-    setMaxPrice(10000);
+    setMaxPrice(DEFAULT_MAX_PRICE);
     setSelectedCategory("All");
-    setMinimumRating(0);
     setSortBy("recommended");
   };
 
@@ -192,6 +172,7 @@ export default function SearchResultsPage() {
 
         <div className="mb-3 flex items-center justify-between">
           <span className="text-sm text-slate-500">₹1,000</span>
+
           <span className="text-sm font-bold text-slate-900 dark:text-white">
             ₹{maxPrice.toLocaleString("en-IN")}
           </span>
@@ -200,17 +181,19 @@ export default function SearchResultsPage() {
         <input
           type="range"
           min={1000}
-          max={10000}
+          max={DEFAULT_MAX_PRICE}
           step={500}
           value={maxPrice}
-          onChange={(event) => setMaxPrice(Number(event.target.value))}
+          onChange={(event) =>
+            setMaxPrice(Number(event.target.value))
+          }
           className="w-full accent-blue-600"
         />
       </section>
 
       <div className="border-t border-slate-100 dark:border-slate-700" />
 
-      {/* Category filter */}
+      {/* Property type filter */}
       <section>
         <h4 className="mb-3 text-sm font-bold text-slate-800 dark:text-white">
           Property type
@@ -229,41 +212,8 @@ export default function SearchResultsPage() {
                 onChange={() => setSelectedCategory(category)}
                 className="h-4 w-4 accent-blue-600"
               />
-              {category}
-            </label>
-          ))}
-        </div>
-      </section>
 
-      <div className="border-t border-slate-100 dark:border-slate-700" />
-
-      {/* Rating filter */}
-      <section>
-        <h4 className="mb-3 text-sm font-bold text-slate-800 dark:text-white">
-          Guest rating
-        </h4>
-
-        <div className="space-y-3">
-          {[0, 4, 4.5, 4.8, 4.9].map((rating) => (
-            <label
-              key={rating}
-              className="flex cursor-pointer items-center gap-3 text-sm text-slate-600 dark:text-slate-300"
-            >
-              <input
-                type="radio"
-                name="rating"
-                checked={minimumRating === rating}
-                onChange={() => setMinimumRating(rating)}
-                className="h-4 w-4 accent-blue-600"
-              />
-
-              {rating === 0 ? (
-                "Any rating"
-              ) : (
-                <span className="flex items-center gap-1">
-                  {rating}+ <Star size={13} className="fill-amber-400 text-amber-400" />
-                </span>
-              )}
+              {category === "All" ? "All property types" : category}
             </label>
           ))}
         </div>
@@ -290,11 +240,13 @@ export default function SearchResultsPage() {
         <section className="mt-9 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
-              Available properties
+              Published properties
             </h2>
 
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              {filteredProperties.length} properties found
+              {isLoading
+                ? "Searching properties..."
+                : `${filteredProperties.length} properties found`}
             </p>
           </div>
 
@@ -325,7 +277,6 @@ export default function SearchResultsPage() {
                 <option value="recommended">Recommended</option>
                 <option value="price-low">Price: Low to high</option>
                 <option value="price-high">Price: High to low</option>
-                <option value="rating">Top rated</option>
               </select>
             </label>
           </div>
@@ -340,10 +291,40 @@ export default function SearchResultsPage() {
 
           {/* Property results */}
           <section>
-            {filteredProperties.length > 0 ? (
+            {isLoading ? (
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                {[1, 2, 3].map((item) => (
+                  <div
+                    key={item}
+                    className="h-80 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800"
+                  />
+                ))}
+              </div>
+            ) : error ? (
+              <div className="flex min-h-80 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-slate-900">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                  Something went wrong
+                </h3>
+
+                <p className="mt-2 max-w-sm text-sm text-slate-500 dark:text-slate-400">
+                  {error}
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="mt-5 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white hover:bg-primary-hover"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : filteredProperties.length > 0 ? (
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
                 {filteredProperties.map((property) => (
-                  <PropertyCard key={property.id} property={property} />
+                  <PropertyCard
+                    key={property.props.id}
+                    property={property}
+                  />
                 ))}
               </div>
             ) : (

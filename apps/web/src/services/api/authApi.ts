@@ -97,10 +97,9 @@ export interface GoogleSignInRequest {
 export interface GoogleSignInResponse {
   success: boolean;
   message: string;
-  data: {
-    accessToken: string;
-  };
+  accessToken: string;
 }
+
 
 export const googleSignIn = async (
   data: GoogleSignInRequest,
@@ -237,6 +236,48 @@ export const changePassword = async (
 ): Promise<ChangePasswordResponse> => {
   const response = await axiosInstance.post<ChangePasswordResponse>(
     "/auth/change-password",
+    data,
+  );
+
+  return response.data;
+};
+
+
+export interface RequestEmailChangeOtpRequest {
+  currentPassword: string;
+  newEmail: string;
+}
+
+export interface RequestEmailChangeOtpResponse {
+  message: string;
+}
+
+export const requestEmailChangeOtp = async (
+  data: RequestEmailChangeOtpRequest,
+): Promise<RequestEmailChangeOtpResponse> => {
+  const response = await axiosInstance.post<RequestEmailChangeOtpResponse>(
+    "/auth/change-email/request",
+    data,
+
+  );
+
+  return response.data;
+};
+
+export interface VerifyEmailChangeOtpRequest {
+  newEmail: string;
+  otp: string;
+}
+
+export interface VerifyEmailChangeOtpResponse {
+  message: string;
+}
+
+export const verifyEmailChangeOtp = async (
+  data: VerifyEmailChangeOtpRequest,
+): Promise<VerifyEmailChangeOtpResponse> => {
+  const response = await axiosInstance.post<VerifyEmailChangeOtpResponse>(
+    "/auth/change-email/verify",
     data,
   );
 

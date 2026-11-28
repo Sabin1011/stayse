@@ -1,0 +1,182 @@
+import type {
+  Request,
+  Response,
+  NextFunction,
+} from "express";
+
+import type { AuthenticatedRequest } from "../types/authenticated-request.js";
+
+import { getRouteParam } from "../utils/get-route-param.js";
+
+import { GetPendingPropertiesUseCase } from "../../application/use-cases/admin/get-pending-properties.use-case.js";
+
+import { GetAdminPropertyByIdUseCase } from "../../application/use-cases/admin/get-admin-property-by-id.use-case.js";
+
+import {
+  ReviewPropertyUseCase,
+  type PropertyReviewAction,
+} from "../../application/use-cases/admin/review-property.use-case.js";
+
+import { GetAdminPropertiesUseCase } from "../../application/use-cases/admin/get-admin-properties.use-case.js";
+import { PropertyStatus } from "../../domain/enums/property-status.enum.js";
+
+export class AdminPropertyController {
+   constructor(
+    private readonly getAdminPropertiesUseCase: GetAdminPropertiesUseCase,
+    private readonly getAdminPropertyByIdUseCase: GetAdminPropertyByIdUseCase,
+    private readonly reviewPropertyUseCase: ReviewPropertyUseCase,
+  ) {}
+
+  listPending = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const requestedPage = Number(req.query.page ?? 1);
+      const requestedLimit = Number(req.query.limit ?? 10);
+
+      if (
+        !Number.isInteger(requestedPage) ||
+        requestedPage < 1 ||
+        !Number.isInteger(requestedLimit) ||
+        requestedLimit < 1 ||
+        requestedLimit > 50
+      ) {
+        res.status(400).json({
+          message: "Page must be a positive integer and limit must be between 1 and 50",
+        });
+        return;
+      }
+
+      const allowedStatuses = [
+        PropertyStatus.PENDING_REVIEW,
+        PropertyStatus.PUBLISHED,
+        PropertyStatus.REJECTED,
+        PropertyStatus.CHANGES_REQUESTED,
+      ];
+
+      const requestedStatus = req.query.status;
+
+      let status: PropertyStatus | undefined =
+        PropertyStatus.PENDING_REVIEW;
+
+      if (requestedStatus === "ALL") {
+        status = undefined;
+      } else if (requestedStatus !== undefined) {
+        if (
+          typeof requestedStatus !== "string" ||
+          !allowedStatuses.includes(
+            requestedStatus as PropertyStatus,
+          )
+        ) {
+          res.status(400).json({
+            message: "Invalid property status filter",
+          });
+          return;
+        }
+
+        status = requestedStatus as PropertyStatus;
+      }
+
+      const result = await this.getAdminPropertiesUseCase.execute({
+        ...(status !== undefined ? { status } : {}),
+        page: requestedPage,
+        limit: requestedLimit,
+      });
+
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  getById = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const property =
+        await this.getAdminPropertyByIdUseCase.execute(
+          getRouteParam(req.params.propertyId),
+        );
+
+      if (!property) {
+        res.status(404).json({
+          message: "Property not found",
+        });
+        return;
+      }
+
+      res.status(200).json({ property });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  approve = (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ) => this.review(req, res, next, "APPROVE");
+
+  requestChanges = (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ) => this.review(req, res, next, "REQUEST_CHANGES");
+
+  reject = (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ) => this.review(req, res, next, "REJECT");
+
+  private review = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+    action: PropertyReviewAction,
+  ): Promise<void> => {
+    try {
+      const { userId } = (req as AuthenticatedRequest).auth;
+
+      const note =
+        typeof req.body?.note === "string"
+          ? req.body.note.trim()
+          : undefined;
+
+      if (
+        (action === "REQUEST_CHANGES" || action === "REJECT") &&
+        !note
+      ) {
+        res.status(400).json({
+          message: "A review note is required",
+        });
+        return;
+      }
+
+      const property = await this.reviewPropertyUseCase.execute({
+        propertyId: getRouteParam(req.params.propertyId),
+        adminUserId: userId,
+        action,
+        note,
+      });
+
+      if (!property) {
+        res.status(404).json({
+          message: "Property not found",
+        });
+        return;
+      }
+
+      res.status(200).json({
+        message: "Property review completed successfully",
+        property,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+}

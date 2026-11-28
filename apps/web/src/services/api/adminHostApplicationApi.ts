@@ -7,7 +7,7 @@ import type {
   HostApplication,
   HostApplicationStatus,
 } from "../../features/host-application/types/hostApplication.types";
-const BASE_URL = "/properties/admin/host-applications";
+const BASE_URL = "/admin/host-applications";
 
 export interface AdminHostApplicationDocument {
   reference: string;

@@ -1,4 +1,6 @@
+
 import { z } from "zod";
+import { passwordSchema } from "./password.schema";
 
 export const changePasswordSchema = z
   .object({
@@ -6,10 +8,7 @@ export const changePasswordSchema = z
       .string()
       .min(1, "Current password is required"),
 
-    newPassword: z
-      .string()
-      .min(8, "Password must contain at least 8 characters")
-      .max(72, "Password cannot exceed 72 characters"),
+    newPassword: passwordSchema,
 
     confirmPassword: z
       .string()

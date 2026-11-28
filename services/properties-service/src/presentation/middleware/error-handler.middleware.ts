@@ -6,6 +6,10 @@ import { ActiveHostApplicationExistsError } from "../../domain/errors/active-hos
 
 import { InvalidHostDocumentReferenceError } from "../../domain/errors/invalid-host-document-reference.error.js";
 
+import { PropertyError } from "../../domain/errors/property.error.js";
+
+import multer from "multer";
+
 export const errorHandler: ErrorRequestHandler = (
   error,
   _req,
@@ -54,6 +58,35 @@ export const errorHandler: ErrorRequestHandler = (
   ) {
     res.status(400).json({
       message: "Invalid JSON request body",
+    });
+    return;
+  }
+
+  if (error instanceof PropertyError) {
+    const isStateConflict = error.message.startsWith(
+      "Only draft properties can be modified",
+    );
+
+    res.status(isStateConflict ? 409 : 400).json({
+      message: error.message,
+    });
+
+    return;
+  }
+
+  if (error instanceof multer.MulterError) {
+    res.status(400).json({
+      message: error.message,
+    });
+    return;
+  }
+
+  if (
+    error instanceof Error &&
+    error.message.startsWith("Only JPEG, PNG and WebP")
+  ) {
+    res.status(400).json({
+      message: error.message,
     });
     return;
   }

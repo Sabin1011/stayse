@@ -85,6 +85,28 @@ export default function ProfilePage() {
           <p className="mt-2 text-sm text-text-secondary">
             View and manage your personal account information.
           </p>
+
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-text-secondary">
+              Manage your email address and account security.
+            </p>
+
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Button
+                variant="outline"
+                onClick={() => navigate("/account/profile/change-email")}
+              >
+                Change email
+              </Button>
+
+              <Button
+                variant="outline"
+                onClick={() => navigate("/account/change-password")}
+              >
+                Change password
+              </Button>
+            </div>
+          </div>
         </div>
 
         {/* Profile overview */}

@@ -17,6 +17,8 @@ import {
   type ResetPasswordFormValues,
 } from "../validation/resetPassword.schema";
 
+import PasswordRequirements from "../components/PasswordRequirements";
+
 interface ResetPasswordLocationState {
   resetToken?: string;
 }
@@ -33,6 +35,7 @@ function ResetPasswordPage() {
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<ResetPasswordFormValues>({
     resolver: zodResolver(resetPasswordSchema),
@@ -41,6 +44,7 @@ function ResetPasswordPage() {
       confirmPassword: "",
     },
   });
+  const newPasswordValue = watch("newPassword");
 
   useEffect(() => {
     if (!resetToken) {
@@ -99,7 +103,7 @@ function ResetPasswordPage() {
           </h2>
 
           <p className="text-sm text-text-secondary">
-            Your new password must contain between 8 and 72 characters.
+            Your new password must contain 8–72 characters and meet all the security requirements below.
           </p>
         </div>
 
@@ -122,6 +126,8 @@ function ResetPasswordPage() {
               {...register("newPassword")}
             />
           </FormField>
+
+          <PasswordRequirements password={newPasswordValue || ""} />
 
           <FormField
             label="Confirm new password"

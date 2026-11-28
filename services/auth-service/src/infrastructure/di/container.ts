@@ -58,6 +58,15 @@ import { UploadProfileImageUseCase } from "../../application/use-cases/upload-pr
 import { AssignUserRole } from "../../application/use-cases/assign-user-role.use-case.js";
 import { AssignUserRoleController } from "../../presentation/http/controllers/assign-user-role.controller.js";
 
+
+import { PostgresEmailChangeRepository } from "../database/postgres/repositories/postgres-email-change.repository.js";
+
+import { RequestEmailChangeOtp } from "../../application/use-cases/request-email-change-otp.use-case.js";
+import { VerifyEmailChangeOtp } from "../../application/use-cases/verify-email-change-otp.use-case.js";
+
+import { RequestEmailChangeOtpController } from "../../presentation/http/controllers/request-email-change-otp.controller.js";
+import { VerifyEmailChangeOtpController } from "../../presentation/http/controllers/verify-email-change-otp.controller.js";
+
 const userRepository = new PostgresUserRepository(postgresPool);
 
 const passwordResetGrantRepository =
@@ -75,6 +84,7 @@ export const emailSender = new NodemailerEmailSender();
 
 export const otpGenerator = new CryptoOtpGenerator();
 export const otpHasher = new HmacOtpHasher();
+
 
 export { verificationChallengeRepository };
 
@@ -109,6 +119,35 @@ export const resendEmailVerificationOtpController =
   );
 
 const refreshSessionRepository = new PostgresRefreshSessionRepository(postgresPool);
+
+const emailChangeRepository = new PostgresEmailChangeRepository(
+  postgresPool,
+);
+
+export const requestEmailChangeOtp = new RequestEmailChangeOtp(
+  userRepository,
+  verificationChallengeRepository,
+  passwordHasher,
+  otpGenerator,
+  otpHasher,
+  emailSender,
+);
+
+export const verifyEmailChangeOtp = new VerifyEmailChangeOtp(
+  userRepository,
+  verificationChallengeRepository,
+  emailChangeRepository,
+  refreshSessionRepository,
+  otpHasher,
+);
+
+export const requestEmailChangeOtpController =
+  new RequestEmailChangeOtpController(requestEmailChangeOtp);
+
+export const verifyEmailChangeOtpController =
+  new VerifyEmailChangeOtpController(verifyEmailChangeOtp);
+
+
 export const refreshTokenGenerator = new CryptoRefreshTokenGenerator();
 
 export const accessTokenGenerator = new JwtAccessTokenGenerator();

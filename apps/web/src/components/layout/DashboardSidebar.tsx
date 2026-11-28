@@ -26,32 +26,40 @@ export default function DashboardSidebar({
 }: DashboardSidebarProps) {
   return (
     <>
+      {/* Mobile backdrop */}
       {isOpen && (
         <button
           type="button"
           aria-label="Close navigation"
           onClick={onClose}
-          className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-slate-950/45 backdrop-blur-sm lg:hidden"
         />
       )}
 
       <aside
+        aria-label={`${title} navigation`}
         className={`
-          fixed inset-y-0 left-0 z-50 flex w-[272px] flex-col
-          border-r border-slate-800/80 bg-[#111B2D] text-white
-          transition-transform duration-300 ease-out
+          fixed left-3 top-3 bottom-3 z-50
+          flex w-[min(272px,calc(100vw-24px))] flex-col
+          overflow-hidden rounded-[28px]
+          border border-slate-200/10
+          bg-[#111B2D] text-white
+          shadow-[0_20px_60px_-18px_rgba(15,23,42,0.45)]
+          transition-transform duration-300 ease-in-out
+          lg:left-4 lg:top-4 lg:bottom-4 lg:w-[272px]
           lg:translate-x-0
-          ${isOpen ? "translate-x-0" : "-translate-x-full"}
+          ${isOpen ? "translate-x-0" : "-translate-x-[120%]"}
         `}
       >
         {/* Brand */}
-        <div className="flex h-[88px] items-center justify-between border-b border-white/[0.07] px-7">
+        <div className="flex h-[88px] shrink-0 items-center justify-between border-b border-white/[0.07] px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-500 text-lg font-black text-white shadow-lg shadow-blue-500/20">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-500 text-xl font-black text-white shadow-lg shadow-blue-500/25">
               s.
             </div>
+
             <div>
-              <h2 className="text-[22px] font-extrabold tracking-[-1px] text-white">
+              <h2 className="text-[23px] font-extrabold tracking-[-1.2px] text-white">
                 stayse<span className="text-blue-400">.</span>
               </h2>
               <p className="mt-0.5 text-[11px] font-medium tracking-wide text-slate-400">
@@ -70,60 +78,88 @@ export default function DashboardSidebar({
           </button>
         </div>
 
-        {/* Workspace label */}
-        <div className="px-5 pt-8">
-          <p className="mb-4 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
+        {/* Navigation */}
+        <div className="flex-1 overflow-y-auto px-4 pt-7">
+          <p className="mb-4 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">
             {title}
           </p>
 
-          <nav className="space-y-1.5">
+          <nav className="space-y-2">
             {items.map((item) => (
               <NavLink
                 key={item.path}
                 to={item.path}
-                end={item.path === "/host/dashboard" || item.path === "/admin/dashboard"}
+                end={
+                  item.path === "/host/dashboard" ||
+                  item.path === "/admin/dashboard"
+                }
                 onClick={onClose}
                 className={({ isActive }) =>
                   `
                     group relative flex items-center gap-3.5
-                    rounded-xl px-3.5 py-3.5 text-[13px] font-semibold
+                    overflow-hidden rounded-2xl px-3.5 py-3.5
+                    text-[13px] font-semibold
                     transition-all duration-200
                     ${
                       isActive
                         ? "bg-blue-500 text-white shadow-lg shadow-blue-950/30"
-                        : "text-slate-400 hover:bg-white/[0.06] hover:text-white"
+                        : "text-slate-400 hover:bg-white/[0.07] hover:text-white"
                     }
                   `
                 }
               >
-                <span className="flex h-5 w-5 items-center justify-center">
-                  {item.icon}
-                </span>
-                <span>{item.label}</span>
-                <ArrowUpRight
-                  size={14}
-                  className="ml-auto opacity-0 transition group-hover:opacity-50"
-                />
+                {({ isActive }) => (
+                  <>
+                    <span
+                      className={`
+                        flex h-9 w-9 shrink-0 items-center justify-center
+                        rounded-xl transition-colors
+                        ${
+                          isActive
+                            ? "bg-white/15 text-white"
+                            : "bg-white/[0.05] text-slate-400 group-hover:text-white"
+                        }
+                      `}
+                    >
+                      {item.icon}
+                    </span>
+
+                    <span className="flex-1">{item.label}</span>
+
+                    <ArrowUpRight
+                      size={15}
+                      className={`
+                        shrink-0 transition-all
+                        ${
+                          isActive
+                            ? "translate-x-0 opacity-70"
+                            : "-translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-50"
+                        }
+                      `}
+                    />
+                  </>
+                )}
               </NavLink>
             ))}
           </nav>
         </div>
 
-        {/* Bottom workspace card */}
-        <div className="mt-auto p-5">
-          <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.045] p-4">
+        {/* Workspace card */}
+        <div className="shrink-0 p-4">
+          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.045] p-4">
             <div className="mb-3 flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.5)]" />
               <span className="text-[11px] font-semibold text-slate-300">
                 Workspace active
               </span>
             </div>
+
             <p className="text-xs leading-5 text-slate-400">
               Manage your Stayse workspace from one place.
             </p>
           </div>
 
-          <p className="mt-5 text-center text-[10px] font-medium tracking-wide text-slate-600">
+          <p className="mt-4 text-center text-[10px] font-medium tracking-wide text-slate-600">
             STAYSE · ACCOMMODATION PLATFORM
           </p>
         </div>

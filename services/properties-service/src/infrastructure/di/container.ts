@@ -46,7 +46,42 @@ import { AdminHostApplicationDocumentController } from "../../presentation/contr
 import { AuthServiceHostRoleAssigner } from "../clients/auth-service-host-role-assigner.js";
 
 
+import { MongoPropertyRepository } from "../repositories/mongo-property.repository.js";
+import { CloudinaryImageStorage } from "../storage/cloudinary-image-storage.js";
 
+import { CreatePropertyUseCase } from "../../application/use-cases/host/create-property.use-case.js";
+import { GetMyPropertiesUseCase } from "../../application/use-cases/host/get-my-properties.use-case.js";
+import { GetMyPropertyByIdUseCase } from "../../application/use-cases/host/get-my-property-by-id.use-case.js";
+import { UpdatePropertyUseCase } from "../../application/use-cases/host/update-property.use-case.js";
+import { DeletePropertyUseCase } from "../../application/use-cases/host/delete-property.use-case.js";
+
+import { UploadPropertyImageUseCase } from "../../application/use-cases/host/upload-property-image.use-case.js";
+import { RemovePropertyImageUseCase } from "../../application/use-cases/host/remove-property-image.use-case.js";
+
+import { PropertyController } from "../../presentation/controllers/property.controller.js";
+import { PropertyImageController } from "../../presentation/controllers/property-image.controller.js";
+import { AuthorizeHostMiddleware } from "../../presentation/middleware/authorize-host.middleware.js";
+
+
+import { SubmitPropertyForReviewUseCase } from "../../application/use-cases/host/submit-property-for-review.use-case.js";
+
+import { GetAdminPropertiesUseCase } from "../../application/use-cases/admin/get-admin-properties.use-case.js";
+
+import { GetAdminPropertyByIdUseCase } from "../../application/use-cases/admin/get-admin-property-by-id.use-case.js";
+
+import { ReviewPropertyUseCase } from "../../application/use-cases/admin/review-property.use-case.js";
+
+import { AdminPropertyController } from "../../presentation/controllers/admin-property.controller.js";
+
+import { GetPublishedPropertiesUseCase } from "../../application/use-cases/public/get-published-properties.use-case.js";
+
+import { GetPublishedPropertyByIdUseCase } from "../../application/use-cases/public/get-published-property-by-id.use-case.js";
+
+import { SearchPublishedPropertiesUseCase } from "../../application/use-cases/public/search-published-properties.use-case.js";
+
+import { PublicPropertyController } from "../../presentation/controllers/public-property.controller.js";
+
+import { MongoHostAccountRepository } from "../repositories/mongo-host-account.repository.js";
 // --------------------------------------------------
 // Repositories
 // --------------------------------------------------
@@ -62,6 +97,9 @@ const hostApplicationDocumentRepository =
     hostDocumentStorage,
   );
 
+const hostAccountRepository =
+  new MongoHostAccountRepository();
+
 // --------------------------------------------------
 // Use cases
 // --------------------------------------------------
@@ -70,6 +108,7 @@ export const submitHostApplicationUseCase =
   new SubmitHostApplicationUseCase(
     hostApplicationRepository,
     hostApplicationDocumentRepository,
+    hostAccountRepository,
   );
 
 
@@ -105,7 +144,7 @@ export const getHostApplicationByIdUseCase =
   new GetHostApplicationByIdUseCase(hostApplicationRepository);
 
 
-  
+
 const authServiceBaseUrl = process.env.AUTH_SERVICE_INTERNAL_URL;
 const internalServiceSecret = process.env.INTERNAL_SERVICE_SECRET;
 
@@ -126,8 +165,9 @@ const hostRoleAssigner = new AuthServiceHostRoleAssigner(
 export const reviewHostApplicationUseCase =
   new ReviewHostApplicationUseCase(
     hostApplicationRepository,
+    hostAccountRepository,
     hostRoleAssigner,
-  );  
+  );
 
 export const getAdminHostApplicationDocumentUseCase =
   new GetAdminHostApplicationDocumentUseCase(
@@ -197,3 +237,117 @@ export const authenticateMiddleware =
 
 export const authorizeAdminMiddleware =
   new AuthorizeAdminMiddleware();
+
+
+
+
+// --------------------------------------------------
+// Property repositories and services
+// --------------------------------------------------
+
+const propertyRepository = new MongoPropertyRepository();
+
+const propertyImageStorage = new CloudinaryImageStorage();
+
+// --------------------------------------------------
+// Property use cases
+// --------------------------------------------------
+
+export const createPropertyUseCase =
+  new CreatePropertyUseCase(propertyRepository);
+
+export const getMyPropertiesUseCase =
+  new GetMyPropertiesUseCase(propertyRepository);
+
+export const getMyPropertyByIdUseCase =
+  new GetMyPropertyByIdUseCase(propertyRepository);
+
+export const updatePropertyUseCase =
+  new UpdatePropertyUseCase(propertyRepository);
+
+export const deletePropertyUseCase =
+  new DeletePropertyUseCase(
+    propertyRepository,
+    propertyImageStorage,
+  );
+
+export const uploadPropertyImageUseCase =
+  new UploadPropertyImageUseCase(
+    propertyRepository,
+    propertyImageStorage,
+  );
+
+export const removePropertyImageUseCase =
+  new RemovePropertyImageUseCase(
+    propertyRepository,
+    propertyImageStorage,
+  );
+
+export const submitPropertyForReviewUseCase =
+  new SubmitPropertyForReviewUseCase(propertyRepository);
+
+  export const getPublishedPropertiesUseCase =
+  new GetPublishedPropertiesUseCase(propertyRepository);
+
+export const getPublishedPropertyByIdUseCase =
+  new GetPublishedPropertyByIdUseCase(propertyRepository);
+
+export const searchPublishedPropertiesUseCase =
+  new SearchPublishedPropertiesUseCase(propertyRepository);
+
+
+  // --------------------------------------------------
+// Admin property review use cases
+// --------------------------------------------------
+
+export const getAdminPropertiesUseCase =
+  new GetAdminPropertiesUseCase(propertyRepository);
+
+export const getAdminPropertyByIdUseCase =
+  new GetAdminPropertyByIdUseCase(propertyRepository);
+
+export const reviewPropertyUseCase =
+  new ReviewPropertyUseCase(propertyRepository);
+
+// --------------------------------------------------
+// adminPropertyController property controller
+// --------------------------------------------------
+
+export const adminPropertyController =
+  new AdminPropertyController(
+    getAdminPropertiesUseCase,
+    getAdminPropertyByIdUseCase,
+    reviewPropertyUseCase,
+  );
+
+// --------------------------------------------------
+// Property controllers
+// --------------------------------------------------
+
+export const propertyController = new PropertyController(
+  createPropertyUseCase,
+  getMyPropertiesUseCase,
+  getMyPropertyByIdUseCase,
+  updatePropertyUseCase,
+  deletePropertyUseCase,
+  submitPropertyForReviewUseCase,
+);
+
+export const propertyImageController = new PropertyImageController(
+  uploadPropertyImageUseCase,
+  removePropertyImageUseCase,
+);
+
+export const publicPropertyController =
+  new PublicPropertyController(
+    getPublishedPropertiesUseCase,
+    getPublishedPropertyByIdUseCase,
+    searchPublishedPropertiesUseCase,
+  );
+
+// --------------------------------------------------
+// Host authorization
+// --------------------------------------------------
+
+export const authorizeHostMiddleware =
+  new AuthorizeHostMiddleware();

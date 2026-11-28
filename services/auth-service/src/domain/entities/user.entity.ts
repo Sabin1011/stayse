@@ -32,7 +32,7 @@ export class User {
   private constructor(
     private readonly _id: string | null,
     private _fullName: string,
-    private readonly _email: EmailAddress,
+    private _email: EmailAddress,
     private _passwordHash: string,
     private _status: UserStatus,
     private _emailVerifiedAt: Date | null,
@@ -101,6 +101,20 @@ export class User {
       props.createdAt,
       props.updatedAt,
     );
+  }
+
+  changeEmail(email: string, at: Date = new Date()): void {
+    const newEmail = EmailAddress.create(email);
+
+    if (this._email.equals(newEmail)) {
+      throw new DomainError(
+        "New email must be different from the current email",
+        "EMAIL_UNCHANGED",
+      );
+    }
+
+    this._email = newEmail;
+    this._updatedAt = new Date(at);
   }
 
   get id(): string | null {

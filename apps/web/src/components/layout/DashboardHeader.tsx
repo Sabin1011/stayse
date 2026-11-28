@@ -5,8 +5,6 @@ import {
   Sun,
   LogOut,
   House,
-  ChevronDown,
-  Sparkles,
 } from "lucide-react";
 
 import { useTheme } from "../../app/providers/ThemeProvider";
@@ -41,27 +39,29 @@ export default function DashboardHeader({
     .toUpperCase();
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border/70 bg-surface/90 backdrop-blur-xl">
-      <div className="flex h-[76px] items-center justify-between gap-3 px-4 sm:px-7 lg:px-9">
+    <header className="sticky top-3 z-30 mx-3 mt-3 rounded-[24px] border border-border/70 bg-surface/90 shadow-[0_8px_30px_-14px_rgba(15,23,42,0.22)] backdrop-blur-xl sm:mx-5 lg:mx-7">
+      <div className="flex min-h-[76px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-6">
         {/* Left section */}
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             aria-label="Open navigation"
+            aria-expanded={undefined}
             onClick={onMenuClick}
-            className="rounded-xl p-2.5 text-text-secondary transition hover:bg-surface-secondary hover:text-text lg:hidden"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-text-secondary transition hover:bg-surface-secondary hover:text-text lg:hidden"
           >
             <Menu size={21} />
           </button>
 
           <div className="min-w-0">
             <div className="mb-0.5 hidden items-center gap-1.5 sm:flex">
-              <Sparkles size={12} className="text-primary" />
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
               <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-text-secondary">
                 Stayse workspace
               </span>
             </div>
-            <h1 className="truncate text-lg font-bold tracking-[-0.035em] text-text sm:text-xl">
+
+            <h1 className="truncate text-base font-bold tracking-[-0.035em] text-text sm:text-xl">
               {title}
             </h1>
           </div>
@@ -73,10 +73,10 @@ export default function DashboardHeader({
             <button
               type="button"
               onClick={onModeSwitch}
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-text-secondary transition hover:border-primary/30 hover:bg-primary/5 hover:text-primary sm:px-4 sm:text-sm"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-surface px-2.5 text-xs font-semibold text-text-secondary transition hover:border-primary/30 hover:bg-primary/5 hover:text-primary sm:px-4 sm:text-sm"
             >
               <House size={16} />
-              <span>{modeSwitchLabel}</span>
+              <span className="hidden sm:inline">{modeSwitchLabel}</span>
             </button>
           )}
 
@@ -89,11 +89,11 @@ export default function DashboardHeader({
             {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
           </button>
 
-          <div className="mx-1 hidden h-8 w-px bg-border sm:block" />
+          <div className="mx-0.5 hidden h-8 w-px bg-border sm:block" />
 
           {/* User information */}
-          <div className="hidden items-center gap-3 sm:flex">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-sm font-bold text-primary">
+          <div className="hidden items-center gap-2.5 sm:flex">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-sm font-bold text-primary">
               {initials || "U"}
             </div>
 
@@ -101,13 +101,13 @@ export default function DashboardHeader({
               <p className="truncate text-xs font-bold text-text">
                 {userName}
               </p>
+
               {userEmail && (
                 <p className="mt-0.5 truncate text-[11px] text-text-secondary">
                   {userEmail}
                 </p>
               )}
             </div>
-            <ChevronDown size={15} className="text-text-secondary" />
           </div>
 
           <button

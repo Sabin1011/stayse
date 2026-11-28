@@ -1,9 +1,10 @@
 
 import { useState } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   FileCheck2,
+  Building2,
 } from "lucide-react";
 
 import DashboardSidebar, {
@@ -25,7 +26,25 @@ const navigationItems: DashboardNavItem[] = [
     path: "/admin/host-applications",
     icon: <FileCheck2 size={19} />,
   },
+  {
+    label: "Property Reviews",
+    path: "/admin/properties",
+    icon: <Building2 size={19} />,
+  },
 ];
+
+function getAdminPageTitle(pathname: string): string {
+  if (pathname === "/admin/dashboard") return "Admin Dashboard";
+  if (pathname.startsWith("/admin/host-applications")) {
+    return "Host Applications";
+  }
+  if (pathname.startsWith("/admin/properties")) {
+    return "Property Reviews";
+  }
+  if (pathname.startsWith("/admin/users")) return "User Management";
+
+  return "Admin Workspace";
+}
 
 export default function AdminLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -33,6 +52,7 @@ export default function AdminLayout() {
   const user = useAppSelector((state) => state.auth.user);
   const logout = useLogout();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleLogout = async () => {
     try {
@@ -54,16 +74,16 @@ export default function AdminLayout() {
         onClose={() => setIsSidebarOpen(false)}
       />
 
-      <div className="min-h-screen lg:pl-[260px]">
+      <div className="min-h-screen lg:pl-[304px]">
         <DashboardHeader
-          title="Admin Dashboard"
+          title={getAdminPageTitle(location.pathname)}
           userName={user?.fullName ?? "Admin"}
           userEmail={user?.email}
           onMenuClick={() => setIsSidebarOpen(true)}
           onLogout={handleLogout}
         />
 
-        <main className="mx-auto w-full max-w-[1600px] p-5 sm:p-7 lg:p-9">
+        <main className="mx-auto w-full max-w-[1600px] px-3 pb-7 pt-5 sm:px-5 lg:px-7 lg:pt-6">
           <Outlet />
         </main>
       </div>

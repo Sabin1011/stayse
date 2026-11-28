@@ -11,8 +11,6 @@ import RoleBasedRoute from "./RoleBasedRoute";
 import ForgotPasswordPage from "../../features/auth/pages/ForgotPasswordPage";
 import VerifyResetOtpPage from "../../features/auth/pages/VerifyResetOtpPage";
 import ResetPasswordPage from "../../features/auth/pages/ResetPasswordPage";
-import ChangePasswordPage from "../../features/auth/pages/ChangePasswordPage";
-
 import SearchResultsPage from "../../features/home/pages/SearchResultsPage";
 
 import ProfilePage from "../../features/profile/pages/ProfilePage";
@@ -28,20 +26,40 @@ import AdminLayout from "../../features/admin/layout/AdminLayout";
 
 import AdminHostApplicationDetailsPage from "../../features/admin/pages/AdminHostApplicationDetailsPage";
 
+import HostPropertiesPage from "../../features/host/pages/HostPropertiesPage";
+import HostPropertyFormPage from "../../features/host/pages/HostPropertyFormPage";
+
+import AdminPropertiesPage from "../../features/admin/pages/AdminPropertiesPage";
+import AdminPropertyDetailsPage from "../../features/admin/pages/AdminPropertyDetailsPage";
+
+import StayDetailsPage from "../../features/home/pages/StayDetailsPage";
+
+import GuestRoute from "./GuestRoute";
+import ChangePasswordPage from "../../features/profile/pages/ChangePasswordPage";
+
+import ChangeEmailPage from "../../features/profile/pages/ChangeEmailPage";
+
 export const router = createBrowserRouter([
   // Public routes
-  {
-    path: "/register",
-    element: <RegisterPage />,
-  },
-  {
-    path: "/verify-email",
-    element: <VerifyEmailPage />,
-  },
-  {
-    path: "/login",
-    element: <LoginPage />,
-  },
+
+{
+  element: <GuestRoute />,
+  children: [
+    {
+      path: "/register",
+      element: <RegisterPage />,
+    },
+    {
+      path: "/verify-email",
+      element: <VerifyEmailPage />,
+    },
+    {
+      path: "/login",
+      element: <LoginPage />,
+    },
+  ],
+},
+
 
   // Authenticated routes
   {
@@ -59,8 +77,11 @@ export const router = createBrowserRouter([
         path: "/account/change-password",
         element: <ChangePasswordPage />,
       },
+      {
+        path: "/account/profile/change-email",
+        element: <ChangeEmailPage />,
+      },
 
-      // Guest experience: accessible to guests and approved hosts
       {
         element: <RoleBasedRoute allowedRoles={["guest", "host"]} />,
         children: [
@@ -71,6 +92,10 @@ export const router = createBrowserRouter([
           {
             path: "/search",
             element: <SearchResultsPage />,
+          },
+          {
+            path: "/stays/:propertyId",
+            element: <StayDetailsPage />,
           },
         ],
       },
@@ -102,11 +127,23 @@ export const router = createBrowserRouter([
                 path: "/host/application",
                 element: <HostApplicationPage />,
               },
+              {
+                path: "/host/properties",
+                element: <HostPropertiesPage />,
+              },
+              {
+                path: "/host/properties/new",
+                element: <HostPropertyFormPage />,
+              },
+              {
+                path: "/host/properties/:propertyId/edit",
+                element: <HostPropertyFormPage />,
+              },
             ],
           },
         ],
       },
-      
+
       // Admin routes
       {
         element: <RoleBasedRoute allowedRoles={["admin"]} />,
@@ -126,6 +163,15 @@ export const router = createBrowserRouter([
                 path: "/admin/host-applications/:applicationId",
                 element: <AdminHostApplicationDetailsPage />,
               },
+              {
+                path: "/admin/properties",
+                element: <AdminPropertiesPage />,
+              },
+              {
+                path: "/admin/properties/:propertyId",
+                element: <AdminPropertyDetailsPage />,
+              },
+
             ],
           },
         ],

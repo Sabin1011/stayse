@@ -21,6 +21,8 @@ import {
   updateUserProfile,
   uploadProfileImage,
   assignUserRoleController,
+  requestEmailChangeOtpController,
+  verifyEmailChangeOtpController,
 } from "./infrastructure/di/container.js";
 
 import { createAuthRoutes } from "./presentation/http/routes/auth.routes.js";
@@ -61,6 +63,8 @@ app.use(
     updateUserProfile,
     uploadProfileImage,
     assignUserRoleController,
+    requestEmailChangeOtpController,
+    verifyEmailChangeOtpController,
   ),
 );
 
