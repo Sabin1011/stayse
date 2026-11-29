@@ -23,6 +23,19 @@ export class CreatePropertyUseCase {
       basicDetails: input.data.basicDetails,
       location: input.data.location,
       amenities: input.data.amenities,
+
+      ...(input.data.features !== undefined && {
+        features: input.data.features,
+      }),
+
+      ...(input.data.connectivity !== undefined && {
+        connectivity: input.data.connectivity,
+      }),
+
+      ...(input.data.accessibility !== undefined && {
+        accessibility: input.data.accessibility,
+      }),
+
       pricing: input.data.pricing,
 
       images: [],
