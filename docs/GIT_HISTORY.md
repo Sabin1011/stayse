@@ -128,3 +128,54 @@ Add new branches with their purpose, upstream, current commit and status when kn
 | Date | Branch | Commit | Summary | Related workflow |
 |---|---|---|---|---|
 | 2026-11-17 | `feature/property-creation` | `6326f99` | Merge: host admin frontend into property service | Property creation / host-admin integration baseline |
+
+
+## Local Git snapshot — 2026-11-30
+
+Source: user-provided terminal output from `~/stayse`.
+
+### Current checkout
+
+- Current branch: `week-2`.
+- Upstream: `origin/week-2`.
+- HEAD: `3d874fa`.
+- HEAD subject: `Merge branch 'feature/property-schema-improvements' into week-2`.
+- `git status --short --branch` showed `## week-2...origin/week-2` and two untracked files. No modified or staged tracked files were shown.
+
+### Recent commits observed
+
+| Commit | Decorations shown | Subject |
+|---|---|---|
+| `3d874fa` | `HEAD -> week-2`, `origin/week-2` | Merge branch `feature/property-schema-improvements` into `week-2` |
+| `daae3f5` | `origin/feature/property-schema-improvements`, `feature/property-schema-improvements` | `feat: improve property schema and validation` |
+| `90ab3f0` | — | `fix: preserve property selections when creating drafts` |
+| `5c5bcc8` | `origin/feature/property-creation`, `feature/property-creation` | `feat: implement property management and host workflows` |
+| `6326f99` | `origin/week-1/property-service`, `week-1/property-service` | `merge: host admin frontend into property service` |
+
+Only the five commits in the supplied `git log -5 --oneline --decorate` output are recorded. This is not a complete branch inventory.
+
+### Working tree at this snapshot
+
+Untracked files:
+- `property-schema-backend.txt`
+- `property-workflow-files.txt`
+
+No modified or staged tracked files were reported. The contents of the two untracked files were not included in the Git output; preserve them.
+
+### Branch register update
+
+| Branch | Status |
+|---|---|
+| `week-2` | Current branch; tracks `origin/week-2`; HEAD `3d874fa` |
+| `feature/property-schema-improvements` | Appears in recent commit decorations; HEAD `daae3f5` |
+| `feature/property-creation` | Recent history shows `5c5bcc8`; not established as current |
+| `week-1/property-service` | Recent history shows `6326f99`; not established as current |
+
+This is not a complete local or remote branch listing. Use `git branch -avv` when a full inventory is needed.
+
+### Safety and continuity
+
+- Preserve `property-schema-backend.txt` and `property-workflow-files.txt`.
+- Re-check the current working tree before editing or branching.
+- Do not reset, clean, or overwrite user changes.
+- Update this file when a branch changes or a commit is created/merged.

@@ -99,3 +99,48 @@ git log -8 --oneline --decorate
 ```
 
 Share the output or provide a separate `.git`-aware report. Never upload `.git` merely to expose private remote URLs or credentials; command output is sufficient for the branch baseline.
+
+
+## Week 2 continuation — booking/payment implementation
+
+### Latest Git baseline supplied on 2026-11-30
+
+- Branch: `week-2`, upstream `origin/week-2`.
+- HEAD: `3d874fa` — merge of `feature/property-schema-improvements` into `week-2`.
+- Recent commits: `daae3f5`, `90ab3f0`, `5c5bcc8`.
+- No modified/staged tracked files were shown.
+- Two untracked files must be preserved: `property-schema-backend.txt` and `property-workflow-files.txt`.
+
+Re-check `git status` before editing or creating a feature branch. Do not delete or overwrite untracked files.
+
+### Booking/payment workflow order
+
+1. Inspect the current Booking Service, Compose configuration, Nginx routes, guest property details page, and frontend API conventions.
+2. Confirm the rental model (entire property vs unit types), guest capacity, pricing model, and availability ownership.
+3. Define PostgreSQL migrations and booking/payment state transitions.
+4. Implement booking creation and concurrency-safe availability checks.
+5. Implement Stripe Checkout Session creation in test mode.
+6. Implement signed webhook verification and idempotent payment processing.
+7. Add guest checkout and confirmation UI.
+8. Run focused service builds/tests and an end-to-end success/failure test.
+
+Do not assume exact source paths, API shapes, or whether the Booking Service is empty until the current repository is inspected.
+
+### Boundaries for future technology adoption
+
+- Keep use cases independent of Express request/response objects, SQL client details, Stripe SDK objects, and gRPC generated types.
+- Put REST/gRPC clients, PostgreSQL repositories, and Stripe adapters in infrastructure.
+- Keep browser-to-Nginx communication REST.
+- When RabbitMQ is added, design consumers for duplicate delivery, retries, dead-letter handling, and idempotency; consider a transactional outbox.
+- Redis must not become the authoritative store for bookings, payments, or date inventory.
+
+### Current-state inspection commands
+
+```bash
+cd ~/stayse
+git status --short --branch
+find services -maxdepth 3 -type f | sort | grep -Ei 'booking|payment'
+find apps/web/src/features -maxdepth 4 -type f | grep -Ei 'booking|payment|checkout|property'
+```
+
+Use actual package scripts for builds/tests after inspecting the manifests. Record only checks that were actually run.
