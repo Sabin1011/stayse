@@ -16,13 +16,21 @@ import {
 function normalizePropertyPersistenceData(
   data: ReturnType<typeof PropertyMapper.toPersistence>,
 ) {
-  const { coordinates, ...location } = data.location;
-
   return {
     ...data,
     location: {
-      ...location,
-      ...(coordinates !== undefined ? { coordinates } : {}),
+      ...data.location,
+      ...(data.location.geo
+        ? {
+            geo: {
+              type: "Point" as const,
+              coordinates: [
+                data.location.geo.coordinates[0],
+                data.location.geo.coordinates[1],
+              ] as [number, number],
+            },
+          }
+        : {}),
     },
   };
 }
@@ -31,15 +39,15 @@ export class MongoPropertyRepository
   implements PropertyRepository
 {
     async create(property: Property): Promise<Property> {
-    const data = PropertyMapper.toPersistence(property);
+      const data = PropertyMapper.toPersistence(property);
 
-    const normalizedData = normalizePropertyPersistenceData(data);
+      const normalizedData = normalizePropertyPersistenceData(data);
 
-    const document = await PropertyModel.create(normalizedData);
+      const document = await PropertyModel.create(normalizedData);
 
-    return PropertyMapper.toDomain(
-        document.toObject() as unknown as PersistedProperty,
-    );
+      return PropertyMapper.toDomain(
+          document.toObject() as unknown as PersistedProperty,
+      );
     }
 
 async update(property: Property): Promise<Property> {

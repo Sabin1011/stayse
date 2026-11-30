@@ -29,90 +29,53 @@ const numericField = (
     );
 
 export const propertyFormSchema = z.object({
-  title: z
-    .string()
-    .trim()
-    .min(5, "Property title must contain at least 5 characters.")
-    .max(150, "Property title cannot exceed 150 characters."),
+  title: z.string().trim().min(5).max(150),
+  description: z.string().trim().min(20).max(5000),
 
-  description: z
-    .string()
-    .trim()
-    .min(20, "Description must contain at least 20 characters.")
-    .max(5000, "Description cannot exceed 5000 characters."),
+  propertyType: z.enum([
+    "APARTMENT",
+    "HOUSE",
+    "VILLA",
+    "HOMESTAY",
+    "HOTEL",
+    "RESORT",
+    "CABIN",
+    "COTTAGE",
+    "GUESTHOUSE",
+  ]),
 
-  propertyType: z
-    .string()
-    .trim()
-    .min(2, "Please select a property type.")
-    .max(50, "Property type cannot exceed 50 characters."),
+  rentalModel: z.enum([
+    "ENTIRE_PLACE",
+    "PRIVATE_ROOM",
+    "SHARED_ROOM",
+  ]),
 
   guestCapacity: numericField("Guest capacity", 1, 50, true),
   bedrooms: numericField("Bedrooms", 0, 50),
   beds: numericField("Beds", 1, 50, true),
   bathrooms: numericField("Bathrooms", 0, 50),
 
-  addressLine: z
-    .string()
-    .trim()
-    .min(5, "Address must contain at least 5 characters.")
-    .max(200, "Address cannot exceed 200 characters."),
+  highlights: z.string(),
+  addressLine: z.string().trim().min(5).max(200),
+  city: z.string().trim().min(2).max(100),
+  state: z.string().trim().min(2).max(100),
+  postalCode: z.string().trim().min(4).max(12),
+  countryCode: z.string().length(2),
 
-  city: z
-    .string()
-    .trim()
-    .min(2, "City must contain at least 2 characters.")
-    .max(100, "City cannot exceed 100 characters."),
+  amenities: z.string(),
+  propertyStyles: z.array(z.string()),
+  suitableFor: z.array(z.string()),
+  surroundings: z.array(z.string()),
 
-  state: z
-    .string()
-    .trim()
-    .min(2, "State must contain at least 2 characters.")
-    .max(100, "State cannot exceed 100 characters."),
+  wifiAvailable: z.boolean(),
+  workspaceAvailable: z.boolean(),
+  wheelchairAccessible: z.boolean(),
+  liftAvailable: z.boolean(),
+  stepFreeAccess: z.boolean(),
 
-  postalCode: z
-    .string()
-    .trim()
-    .min(4, "Postal code must contain at least 4 characters.")
-    .max(12, "Postal code cannot exceed 12 characters."),
-
-  countryCode: z
-    .string()
-    .trim()
-    .regex(/^[A-Za-z]{2}$/, "Enter a valid two-letter country code."),
-
-  amenities: z
-    .string()
-    .refine(
-      (value) =>
-        value.split(",").map((item) => item.trim()).filter(Boolean).length <= 50,
-      "You can add a maximum of 50 amenities.",
-    )
-    .refine(
-      (value) =>
-        value.split(",").map((item) => item.trim()).filter(Boolean)
-          .every((item) => item.length <= 50),
-      "Each amenity must contain no more than 50 characters.",
-    ),
-
-  pricePerNight: numericField("Price per night", Number.MIN_VALUE, Number.MAX_VALUE),
-
-  cleaningFee: z
-    .string()
-    .trim()
-    .refine(
-      (value) => value === "" || Number.isFinite(Number(value)),
-      "Enter a valid cleaning fee.",
-    )
-    .refine(
-      (value) => value === "" || Number(value) >= 0,
-      "Cleaning fee cannot be negative.",
-    ),
-
-  currency: z
-    .string()
-    .trim()
-    .regex(/^[A-Za-z]{3}$/, "Currency must contain exactly 3 letters."),
+  pricePerNight: numericField("Price per night", 1, 10000000),
+  cleaningFee: numericField("Cleaning fee", 0, 10000000),
+  currency: z.string().length(3),
+  baseGuestCount: numericField("Base guest count", 1, 50, true),
+  extraGuestFee: numericField("Extra guest fee", 0, 10000000),
 });
-
-export type PropertyFormValues = z.infer<typeof propertyFormSchema>;

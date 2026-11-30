@@ -3,6 +3,7 @@ import { Schema, model } from "mongoose";
 
 import { PropertyStatus } from "../../../../domain/enums/property-status.enum.js";
 
+
 interface PropertyDocument {
   hostId: string;
 
@@ -10,10 +11,12 @@ interface PropertyDocument {
     title: string;
     description: string;
     propertyType: string;
+    rentalModel?: string | undefined;
     guestCapacity: number;
     bedrooms: number;
     beds: number;
     bathrooms: number;
+    highlights?: string[] | undefined;
   };
 
   location: {
@@ -22,18 +25,45 @@ interface PropertyDocument {
     state: string;
     postalCode: string;
     countryCode: string;
+
+    // Legacy coordinates.
     coordinates?: {
       latitude: number;
       longitude: number;
-    };
+    } | undefined;
+
+    // GeoJSON coordinates: [longitude, latitude].
+    geo?: {
+      type: "Point";
+      coordinates: [number, number];
+    } | undefined;
   };
 
   amenities: string[];
+
+  features?: {
+    propertyStyles: string[];
+    suitableFor: string[];
+    surroundings: string[];
+  } | undefined;
+
+  connectivity?: {
+    wifiAvailable?: boolean | undefined;
+    workspaceAvailable?: boolean | undefined;
+  } | undefined;
+
+  accessibility?: {
+    wheelchairAccessible?: boolean | undefined;
+    liftAvailable?: boolean | undefined;
+    stepFreeAccess?: boolean | undefined;
+  } | undefined;
 
   pricing: {
     pricePerNight: number;
     cleaningFee: number;
     currency: string;
+    baseGuestCount?: number | undefined;
+    extraGuestFee?: number | undefined;
   };
 
   images: {
@@ -41,13 +71,17 @@ interface PropertyDocument {
     imageUrl: string;
     publicId: string;
     uploadedAt: Date;
+    caption?: string | undefined;
+    category?: string | undefined;
+    displayOrder?: number | undefined;
+    isPrimary?: boolean | undefined;
   }[];
 
   review?: {
-  reviewedByUserId: string;
-  reviewedAt: Date;
-  reviewNote: string | null;
-} | null;
+    reviewedByUserId: string;
+    reviewedAt: Date;
+    reviewNote: string | null;
+  } | null | undefined;
 
   status: PropertyStatus;
 
@@ -55,8 +89,10 @@ interface PropertyDocument {
   updatedAt: Date;
 }
 
+
 const basicDetailsSchema = new Schema(
   {
+    
     title: {
       type: String,
       required: true,
@@ -93,9 +129,53 @@ const basicDetailsSchema = new Schema(
       required: true,
       min: 0,
     },
+    rentalModel: {
+      type: String,
+      enum: [
+        "ENTIRE_PLACE",
+        "PRIVATE_ROOM",
+        "SHARED_ROOM",
+      ],
+    },
+    highlights: {
+      type: [String],
+      default: [],
+    },
   },
   { _id: false },
 );
+
+
+const geoJSONPointSchema = new Schema(
+  {
+    type: {
+      type: String,
+      enum: ["Point"],
+      required: true,
+    },
+    coordinates: {
+      type: [Number],
+      required: true,
+      validate: {
+        validator: (value: number[]) =>
+          Array.isArray(value) &&
+          value.length === 2 &&
+          typeof value[0] === "number" &&
+          typeof value[1] === "number" &&
+          Number.isFinite(value[0]) &&
+          Number.isFinite(value[1]) &&
+          value[0] >= -180 &&
+          value[0] <= 180 &&
+          value[1] >= -90 &&
+          value[1] <= 90,
+        message:
+          "Coordinates must be [longitude, latitude] with valid geographic values.",
+      },
+    },
+  },
+  { _id: false },
+);
+
 
 const locationSchema = new Schema(
   {
@@ -111,6 +191,10 @@ const locationSchema = new Schema(
     coordinates: {
       latitude: Number,
       longitude: Number,
+    },
+    geo: {
+      type: geoJSONPointSchema,
+      required: false,
     },
   },
   { _id: false },
@@ -134,6 +218,14 @@ const pricingSchema = new Schema(
       required: true,
       default: "INR",
     },
+    baseGuestCount: {
+      type: Number,
+      min: 1,
+    },
+    extraGuestFee: {
+      type: Number,
+      min: 0,
+    },
   },
   { _id: false },
 );
@@ -144,6 +236,21 @@ const imageSchema = new Schema(
     imageUrl: { type: String, required: true },
     publicId: { type: String, required: true },
     uploadedAt: { type: Date, required: true },
+    caption: {
+      type: String,
+      maxlength: 200,
+    },
+    category: {
+      type: String,
+    },
+    displayOrder: {
+      type: Number,
+      min: 0,
+    },
+    isPrimary: {
+      type: Boolean,
+      default: false,
+    },
   },
   { _id: false },
 );
@@ -162,6 +269,33 @@ const propertyReviewSchema = new Schema(
       type: String,
       default: null,
     },
+  },
+  { _id: false },
+);
+
+
+const featuresSchema = new Schema(
+  {
+    propertyStyles: { type: [String], default: [] },
+    suitableFor: { type: [String], default: [] },
+    surroundings: { type: [String], default: [] },
+  },
+  { _id: false },
+);
+
+const connectivitySchema = new Schema(
+  {
+    wifiAvailable: Boolean,
+    workspaceAvailable: Boolean,
+  },
+  { _id: false },
+);
+
+const accessibilitySchema = new Schema(
+  {
+    wheelchairAccessible: Boolean,
+    liftAvailable: Boolean,
+    stepFreeAccess: Boolean,
   },
   { _id: false },
 );
@@ -209,6 +343,24 @@ const propertySchema = new Schema(
       required: true,
       default: PropertyStatus.DRAFT,
     },
+    features: {
+      type: featuresSchema,
+      default: () => ({
+        propertyStyles: [],
+        suitableFor: [],
+        surroundings: [],
+      }),
+    },
+
+    connectivity: {
+      type: connectivitySchema,
+      default: () => ({}),
+    },
+
+    accessibility: {
+      type: accessibilitySchema,
+      default: () => ({}),
+    },
   },
   {
     timestamps: true,
@@ -233,6 +385,11 @@ propertySchema.index(
 propertySchema.index(
   { status: 1, "location.city": 1, "pricing.pricePerNight": 1 },
   { name: "published_property_search" },
+);
+
+propertySchema.index(
+  { "location.geo": "2dsphere" },
+  { name: "property_location_geo_2dsphere" },
 );
 
 export const PropertyModel = model<PropertyDocument>(
