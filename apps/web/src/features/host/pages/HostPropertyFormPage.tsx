@@ -54,12 +54,25 @@ interface PropertyFormState {
   pricePerNight: string;
   cleaningFee: string;
   currency: string;
+  rentalModel: string;
+  highlights: string;
+  propertyStyles: string[];
+  suitableFor: string[];
+  surroundings: string[];
+  wifiAvailable: boolean;
+  workspaceAvailable: boolean;
+  wheelchairAccessible: boolean;
+  liftAvailable: boolean;
+  stepFreeAccess: boolean;
+  baseGuestCount: string;
+  extraGuestFee: string;
+
 }
 
 const initialForm: PropertyFormState = {
   title: "",
   description: "",
-  propertyType: "Apartment",
+  propertyType: "APARTMENT",
   guestCapacity: "2",
   bedrooms: "1",
   beds: "1",
@@ -73,6 +86,19 @@ const initialForm: PropertyFormState = {
   pricePerNight: "",
   cleaningFee: "0",
   currency: "INR",
+  rentalModel: "ENTIRE_PLACE",
+  highlights: "",
+  propertyStyles: [],
+  suitableFor: [],
+  surroundings: [],
+  wifiAvailable: false,
+  workspaceAvailable: false,
+  wheelchairAccessible: false,
+  liftAvailable: false,
+  stepFreeAccess: false,
+  baseGuestCount: "2",
+  extraGuestFee: "0",
+
 };
 
 function getErrorMessage(error: unknown): string {
@@ -102,6 +128,102 @@ function getErrorMessage(error: unknown): string {
   }
 
   return "Something went wrong. Please try again.";
+}
+
+
+const PROPERTY_TYPES = [
+  ["APARTMENT", "Apartment"],
+  ["HOUSE", "House"],
+  ["VILLA", "Villa"],
+  ["HOMESTAY", "Homestay"],
+  ["HOTEL", "Hotel"],
+  ["RESORT", "Resort"],
+  ["CABIN", "Cabin"],
+  ["COTTAGE", "Cottage"],
+  ["GUESTHOUSE", "Guesthouse"],
+] as const;
+
+const RENTAL_MODELS = [
+  ["ENTIRE_PLACE", "Entire place"],
+  ["PRIVATE_ROOM", "Private room"],
+  ["SHARED_ROOM", "Shared room"],
+] as const;
+
+const PROPERTY_STYLES = [
+  ["NATURE_RETREAT", "Nature retreat"],
+  ["LUXURY", "Luxury"],
+  ["BUDGET", "Budget"],
+  ["FAMILY_FRIENDLY", "Family friendly"],
+  ["TRADITIONAL", "Traditional"],
+  ["MODERN", "Modern"],
+  ["FARM_STAY", "Farm stay"],
+] as const;
+
+const SUITABLE_FOR = [
+  ["COUPLES", "Couples"],
+  ["FAMILIES", "Families"],
+  ["SOLO_TRAVELERS", "Solo travelers"],
+  ["GROUPS", "Groups"],
+  ["REMOTE_WORK", "Remote work"],
+  ["PET_OWNERS", "Pet owners"],
+] as const;
+
+const SURROUNDINGS = [
+  ["MOUNTAIN_VIEW", "Mountain view"],
+  ["FOREST", "Forest"],
+  ["BEACH", "Beach"],
+  ["LAKE", "Lake"],
+  ["RIVER", "River"],
+  ["CITY_CENTER", "City centre"],
+  ["QUIET_AREA", "Quiet area"],
+  ["GARDEN", "Garden"],
+] as const;
+
+
+function CheckboxGroup({
+  title,
+  options,
+  selected,
+  onChange,
+  disabled,
+}: {
+  title: string;
+  options: readonly (readonly [string, string])[];
+  selected: string[];
+  onChange: (values: string[]) => void;
+  disabled: boolean;
+}) {
+  return (
+    <fieldset>
+      <legend className="mb-3 text-sm font-semibold text-text">
+        {title}
+      </legend>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {options.map(([value, label]) => (
+          <label
+            key={value}
+            className="flex items-center gap-2 text-sm text-text-secondary"
+          >
+            <input
+              type="checkbox"
+              checked={selected.includes(value)}
+              disabled={disabled}
+              onChange={(event) => {
+                onChange(
+                  event.target.checked
+                    ? [...selected, value]
+                    : selected.filter((item) => item !== value),
+                );
+              }}
+              className="h-4 w-4 accent-primary"
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
 }
 
 export default function HostPropertyFormPage() {
@@ -165,6 +287,24 @@ const canEdit =
           pricePerNight: String(data.pricing.pricePerNight),
           cleaningFee: String(data.pricing.cleaningFee),
           currency: data.pricing.currency,
+          rentalModel: data.basicDetails.rentalModel ?? "ENTIRE_PLACE",
+          highlights: (data.basicDetails.highlights ?? []).join(", "),
+
+          propertyStyles: data.features?.propertyStyles ?? [],
+          suitableFor: data.features?.suitableFor ?? [],
+          surroundings: data.features?.surroundings ?? [],
+
+          wifiAvailable: data.connectivity?.wifiAvailable ?? false,
+          workspaceAvailable: data.connectivity?.workspaceAvailable ?? false,
+
+          wheelchairAccessible:
+            data.accessibility?.wheelchairAccessible ?? false,
+          liftAvailable: data.accessibility?.liftAvailable ?? false,
+          stepFreeAccess: data.accessibility?.stepFreeAccess ?? false,
+
+          baseGuestCount: String(data.pricing.baseGuestCount ?? 2),
+          extraGuestFee: String(data.pricing.extraGuestFee ?? 0),
+
         });
       } catch {
         if (active) {
@@ -218,15 +358,24 @@ const updateField = (
 const handleFieldBlur = (field: PropertyField) => () => {
   validateField(field);
 };
+
+  const splitList = (value: string) =>
+    value
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+
   const buildRequest = (): PropertyRequest => ({
     basicDetails: {
       title: form.title.trim(),
       description: form.description.trim(),
-      propertyType: form.propertyType,
+      propertyType: form.propertyType as PropertyRequest["basicDetails"]["propertyType"],
+      rentalModel: form.rentalModel as PropertyRequest["basicDetails"]["rentalModel"],
       guestCapacity: Number(form.guestCapacity),
       bedrooms: Number(form.bedrooms),
       beds: Number(form.beds),
       bathrooms: Number(form.bathrooms),
+      highlights: splitList(form.highlights),
     },
 
     location: {
@@ -237,15 +386,31 @@ const handleFieldBlur = (field: PropertyField) => () => {
       countryCode: form.countryCode.trim().toUpperCase(),
     },
 
-    amenities: form.amenities
-      .split(",")
-      .map((item) => item.trim())
-      .filter(Boolean),
+    features: {
+      propertyStyles: form.propertyStyles as PropertyRequest["features"]["propertyStyles"],
+      suitableFor: form.suitableFor as PropertyRequest["features"]["suitableFor"],
+      surroundings: form.surroundings as PropertyRequest["features"]["surroundings"],
+    },
+
+    connectivity: {
+      wifiAvailable: form.wifiAvailable,
+      workspaceAvailable: form.workspaceAvailable,
+    },
+
+    accessibility: {
+      wheelchairAccessible: form.wheelchairAccessible,
+      liftAvailable: form.liftAvailable,
+      stepFreeAccess: form.stepFreeAccess,
+    },
+
+    amenities: splitList(form.amenities),
 
     pricing: {
       pricePerNight: Number(form.pricePerNight),
       cleaningFee: Number(form.cleaningFee || 0),
       currency: form.currency.trim().toUpperCase(),
+      baseGuestCount: Number(form.baseGuestCount),
+      extraGuestFee: Number(form.extraGuestFee || 0),
     },
   });
 
@@ -477,19 +642,13 @@ if (!propertyId || !canEdit) return;
                   disabled={!canEdit}
                   className="w-full rounded-xl border border-border bg-surface px-4 py-3.5 text-sm text-text outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-50"
                 >
-                  {[
-                    "Apartment",
-                    "House",
-                    "Villa",
-                    "Cottage",
-                    "Homestay",
-                    "Guesthouse",
-                    "Other",
-                  ].map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
+
+                {PROPERTY_TYPES.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+
                 </select>
               </FormField>
 
@@ -727,6 +886,36 @@ if (!propertyId || !canEdit) return;
                 />
               </FormField>
 
+              <FormField label="Base guest count" name="baseGuestCount">
+                <Input
+                  id="baseGuestCount"
+                  type="number"
+                  min="1"
+                  max="50"
+                  step="1"
+                  value={form.baseGuestCount}
+                  onChange={(event) =>
+                    updateField("baseGuestCount", event.target.value)
+                  }
+                  disabled={!canEdit}
+                />
+              </FormField>
+
+              <FormField label="Extra guest fee" name="extraGuestFee">
+                <Input
+                  id="extraGuestFee"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.extraGuestFee}
+                  onChange={(event) =>
+                    updateField("extraGuestFee", event.target.value)
+                  }
+                  disabled={!canEdit}
+                />
+              </FormField>
+
+
               <div className="sm:col-span-2">
                 <FormField
                   label="Amenities"
@@ -749,6 +938,132 @@ if (!propertyId || !canEdit) return;
               </div>
             </div>
           </Card>
+
+
+          <Card>
+            <h2 className="mb-5 font-bold text-text">Rental arrangement</h2>
+
+            <FormField label="Rental model" name="rentalModel">
+              <select
+                value={form.rentalModel}
+                onChange={(event) => updateField("rentalModel", event.target.value)}
+                disabled={!canEdit}
+                className="w-full rounded-xl border border-border bg-surface px-4 py-3.5 text-sm disabled:opacity-50"
+              >
+                {RENTAL_MODELS.map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </FormField>
+
+            <div className="mt-5">
+              <FormField label="Highlights" name="highlights">
+                <Input
+                  value={form.highlights}
+                  onChange={(event) => updateField("highlights", event.target.value)}
+                  placeholder="Mountain views, Private garden, Fireplace"
+                  disabled={!canEdit}
+                />
+              </FormField>
+              <p className="mt-2 text-xs text-text-secondary">
+                Add a few features that make your property special, separated by commas.
+              </p>
+            </div>
+          </Card>
+
+          <Card>
+            <h2 className="mb-5 font-bold text-text">Property characteristics</h2>
+
+            <div className="space-y-6">
+              <CheckboxGroup
+                title="Property style"
+                options={PROPERTY_STYLES}
+                selected={form.propertyStyles}
+                onChange={(values) =>
+                  setForm((current) => ({ ...current, propertyStyles: values }))
+                }
+                disabled={!canEdit}
+              />
+
+              <CheckboxGroup
+                title="Suitable for"
+                options={SUITABLE_FOR}
+                selected={form.suitableFor}
+                onChange={(values) =>
+                  setForm((current) => ({ ...current, suitableFor: values }))
+                }
+                disabled={!canEdit}
+              />
+
+              <CheckboxGroup
+                title="Surroundings"
+                options={SURROUNDINGS}
+                selected={form.surroundings}
+                onChange={(values) =>
+                  setForm((current) => ({ ...current, surroundings: values }))
+                }
+                disabled={!canEdit}
+              />
+            </div>
+          </Card>
+
+          <Card>
+            <h2 className="mb-5 font-bold text-text">Connectivity and accessibility</h2>
+
+            <div className="grid gap-6 sm:grid-cols-2">
+              <div>
+                <h3 className="mb-3 text-sm font-semibold text-text">Connectivity</h3>
+
+                {([
+                  ["wifiAvailable", "Wi-Fi available"],
+                  ["workspaceAvailable", "Dedicated workspace"],
+                ] as const).map(([field, label]) => (
+                  <label key={field} className="mb-3 flex items-center gap-2 text-sm text-text-secondary">
+                    <input
+                      type="checkbox"
+                      checked={form[field]}
+                      disabled={!canEdit}
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          [field]: event.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 accent-primary"
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+
+              <div>
+                <h3 className="mb-3 text-sm font-semibold text-text">Accessibility</h3>
+
+                {([
+                  ["wheelchairAccessible", "Wheelchair accessible"],
+                  ["liftAvailable", "Lift available"],
+                  ["stepFreeAccess", "Step-free access"],
+                ] as const).map(([field, label]) => (
+                  <label key={field} className="mb-3 flex items-center gap-2 text-sm text-text-secondary">
+                    <input
+                      type="checkbox"
+                      checked={form[field]}
+                      disabled={!canEdit}
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          [field]: event.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 accent-primary"
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </div>
+          </Card>
+
 
           <div className="flex flex-col-reverse justify-end gap-3 sm:flex-row">
             <Link to="/host/properties">

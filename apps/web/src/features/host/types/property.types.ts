@@ -1,12 +1,53 @@
 
-
-
 export type PropertyStatus =
   | "DRAFT"
   | "PENDING_REVIEW"
   | "CHANGES_REQUESTED"
   | "REJECTED"
   | "PUBLISHED";
+
+export type PropertyType =
+  | "APARTMENT"
+  | "HOUSE"
+  | "VILLA"
+  | "HOMESTAY"
+  | "HOTEL"
+  | "RESORT"
+  | "CABIN"
+  | "COTTAGE"
+  | "GUESTHOUSE";
+
+export type RentalModel =
+  | "ENTIRE_PLACE"
+  | "PRIVATE_ROOM"
+  | "SHARED_ROOM";
+
+export type PropertyStyle =
+  | "NATURE_RETREAT"
+  | "LUXURY"
+  | "BUDGET"
+  | "FAMILY_FRIENDLY"
+  | "TRADITIONAL"
+  | "MODERN"
+  | "FARM_STAY";
+
+export type SuitableFor =
+  | "COUPLES"
+  | "FAMILIES"
+  | "SOLO_TRAVELERS"
+  | "GROUPS"
+  | "REMOTE_WORK"
+  | "PET_OWNERS";
+
+export type SurroundingFeature =
+  | "MOUNTAIN_VIEW"
+  | "FOREST"
+  | "BEACH"
+  | "LAKE"
+  | "RIVER"
+  | "CITY_CENTER"
+  | "QUIET_AREA"
+  | "GARDEN";
 
 export interface PropertyImage {
   id: string;
@@ -18,11 +59,13 @@ export interface PropertyImage {
 export interface PropertyBasicDetails {
   title: string;
   description: string;
-  propertyType: string;
+  propertyType: PropertyType;
+  rentalModel?: RentalModel;
   guestCapacity: number;
   bedrooms: number;
   beds: number;
   bathrooms: number;
+  highlights: string[];
 }
 
 export interface PropertyLocation {
@@ -35,12 +78,35 @@ export interface PropertyLocation {
     latitude: number;
     longitude: number;
   };
+  geoLocation?: {
+    type: "Point";
+    coordinates: [number, number];
+  };
+}
+
+export interface PropertyFeatures {
+  propertyStyles: PropertyStyle[];
+  suitableFor: SuitableFor[];
+  surroundings: SurroundingFeature[];
+}
+
+export interface PropertyConnectivity {
+  wifiAvailable?: boolean;
+  workspaceAvailable?: boolean;
+}
+
+export interface PropertyAccessibility {
+  wheelchairAccessible?: boolean;
+  liftAvailable?: boolean;
+  stepFreeAccess?: boolean;
 }
 
 export interface PropertyPricing {
   pricePerNight: number;
   cleaningFee: number;
   currency: string;
+  baseGuestCount?: number;
+  extraGuestFee?: number;
 }
 
 export interface PropertyData {
@@ -48,6 +114,9 @@ export interface PropertyData {
   hostId: string;
   basicDetails: PropertyBasicDetails;
   location: PropertyLocation;
+  features?: PropertyFeatures;
+  connectivity?: PropertyConnectivity;
+  accessibility?: PropertyAccessibility;
   amenities: string[];
   pricing: PropertyPricing;
   images: PropertyImage[];
@@ -57,7 +126,6 @@ export interface PropertyData {
   updatedAt: string;
 }
 
-// The backend serializes the Property entity with its data under props.
 export interface PropertyRecord {
   props: PropertyData;
 }
@@ -65,8 +133,17 @@ export interface PropertyRecord {
 export interface PropertyRequest {
   basicDetails: PropertyBasicDetails;
   location: PropertyLocation;
+  features: PropertyFeatures;
+  connectivity: PropertyConnectivity;
+  accessibility: PropertyAccessibility;
   amenities: string[];
   pricing: PropertyPricing;
+}
+
+export interface PropertyReview {
+  reviewedByUserId: string;
+  reviewedAt: string;
+  reviewNote: string | null;
 }
 
 export interface GetMyPropertiesResponse {
@@ -87,15 +164,10 @@ export interface PropertyImageResponse {
   message: string;
   images: PropertyImage[];
 }
-export interface PropertyReview {
-  reviewedByUserId: string;
-  reviewedAt: string;
-  reviewNote: string | null;
-}
 
 export interface PublicPropertyFilters {
   city?: string;
-  propertyType?: string;
+  propertyType?: PropertyType;
   minPrice?: number;
   maxPrice?: number;
   guests?: number;

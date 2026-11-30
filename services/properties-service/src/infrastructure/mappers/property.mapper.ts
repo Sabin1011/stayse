@@ -17,6 +17,9 @@ export interface PropertyPersistence {
   images: PropertyProps["images"];
   status: PropertyProps["status"];
   review?: PropertyReview | null;
+  features?: PropertyProps["features"];
+  connectivity?: PropertyProps["connectivity"];
+  accessibility?: PropertyProps["accessibility"];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -38,6 +41,13 @@ export class PropertyMapper {
       images: document.images,
       status: document.status,
       review: document.review ?? null,
+      features: document.features ?? {
+        propertyStyles: [],
+        suitableFor: [],
+        surroundings: [],
+      },
+      connectivity: document.connectivity ?? {},
+      accessibility: document.accessibility ?? {},
       createdAt: document.createdAt,
       updatedAt: document.updatedAt,
     });
@@ -57,6 +67,13 @@ export class PropertyMapper {
       images: props.images,
       status: props.status,
       review: props.review ?? null,
+      features: props.features ?? {
+        propertyStyles: [],
+        suitableFor: [],
+        surroundings: [],
+      },
+      connectivity: props.connectivity ?? {},
+      accessibility: props.accessibility ?? {},
     };
   }
 }
