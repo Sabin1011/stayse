@@ -17,6 +17,8 @@ export interface PropertyPersistence {
   location: PropertyProps["location"];
   amenities: string[];
   pricing: PropertyProps["pricing"];
+  houseRules?: PropertyProps["houseRules"];
+  complaintPolicies?: PropertyProps["complaintPolicies"];
   images: PropertyProps["images"];
   status: PropertyProps["status"];
   review?: PropertyReview | null;
@@ -43,6 +45,8 @@ export class PropertyMapper {
       location: document.location,
       amenities: document.amenities,
       pricing: document.pricing,
+      ...(document.houseRules !== undefined && { houseRules: document.houseRules }),
+      ...(document.complaintPolicies !== undefined && { complaintPolicies: document.complaintPolicies }),
       features: document.features ?? { propertyStyles: [], suitableFor: [], surroundings: [] },
       connectivity: document.connectivity ?? {},
       accessibility: document.accessibility ?? {},
@@ -82,6 +86,8 @@ export class PropertyMapper {
       location: props.location,
       amenities: props.amenities,
       pricing: props.pricing,
+      ...(props.houseRules !== undefined && { houseRules: props.houseRules }),
+      ...(props.complaintPolicies !== undefined && { complaintPolicies: props.complaintPolicies }),
       images: props.images,
       status: props.status,
       review: props.review ?? null,

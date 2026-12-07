@@ -1,3 +1,4 @@
+import { describeHouseRules } from "../../host/propertyPolicies";
 
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -225,6 +226,7 @@ export default function StayDetailsPage() {
   }
 
   const data = property.props;
+  const houseRules = describeHouseRules(data.houseRules);
   const images = data.images || [];
   const mainImage = images[activeImage]?.imageUrl;
 
@@ -432,6 +434,18 @@ export default function StayDetailsPage() {
                 </section>
 
                 <div className="border-t border-border" />
+
+                {houseRules.length > 0 && (
+                  <>
+                    <section aria-labelledby="stay-house-rules">
+                      <h2 id="stay-house-rules" className="text-xl font-extrabold">House rules</h2>
+                      <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-text-secondary">
+                        {houseRules.map((rule, index) => <li key={`${index}-${rule}`}>{rule}</li>)}
+                      </ul>
+                    </section>
+                    <div className="border-t border-border" />
+                  </>
+                )}
 
                 {/* Location */}
                 <section>

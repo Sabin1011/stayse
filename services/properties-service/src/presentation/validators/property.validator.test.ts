@@ -203,3 +203,26 @@ test("Property Validator", async (t) => {
     assert.equal(result.success, false);
   });
 });
+
+test("validates and preserves optional property policy fields", () => {
+  const houseRules = { checkInFrom: "14:00", checkOutBy: "11:00", petsAllowed: false };
+  const complaintPolicies = [{
+    category: "NOISE",
+    allowedActions: ["PARTIAL_REFUND"],
+    maxRefundMinor: 50_000,
+  }];
+
+  const parsed = createPropertySchema.parse({ ...validPropertyRequest, houseRules, complaintPolicies });
+  assert.deepEqual(parsed.houseRules, houseRules);
+  assert.deepEqual(parsed.complaintPolicies, complaintPolicies);
+  assert.equal(createPropertySchema.parse(validPropertyRequest).houseRules, undefined);
+  assert.equal(createPropertySchema.parse(validPropertyRequest).complaintPolicies, undefined);
+  assert.equal(createPropertySchema.safeParse({
+    ...validPropertyRequest,
+    houseRules: { checkInFrom: "24:00" },
+  }).success, false);
+  assert.equal(createPropertySchema.safeParse({
+    ...validPropertyRequest,
+    complaintPolicies: [{ ...complaintPolicies[0], category: "CUSTOM" }],
+  }).success, false);
+});

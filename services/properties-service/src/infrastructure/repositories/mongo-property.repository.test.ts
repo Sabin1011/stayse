@@ -337,7 +337,10 @@ test("Mongo Property Repository Integration", async (t) => {
 
   await t.test("reviews published listing revisions without exposing them to guests", async () => {
     const hostId = newHostId("published-edit");
-    const draft = createProperty(hostId);
+    const draft = createProperty(hostId, {
+      houseRules: { checkInFrom: "14:00", petsAllowed: false },
+      complaintPolicies: [{ category: "SAFETY", allowedActions: ["ESCALATE_TO_ADMIN"] }],
+    });
     draft.addImage({
       id: "photo",
       imageUrl: "https://example.com/stay.jpg",
@@ -352,8 +355,8 @@ test("Mongo Property Repository Integration", async (t) => {
     const update = new UpdatePropertyUseCase(repository);
     const review = new ReviewPropertyUseCase(repository);
     const changes = {
-      ...published.props,
       basicDetails: { ...published.props.basicDetails, description: "Updated description" },
+      location: published.props.location,
       amenities: ["WIFI", "POOL"],
       pricing: { ...published.props.pricing, pricePerNight: 3200 },
     };
@@ -365,12 +368,16 @@ test("Mongo Property Repository Integration", async (t) => {
     assert.equal(revision.details.basicDetails.description, "Updated description");
     assert.deepEqual(revision.details.amenities, changes.amenities);
     assert.equal(revision.details.pricing.pricePerNight, 3200);
+    assert.deepEqual(revision.details.houseRules, draft.props.houseRules);
+    assert.deepEqual(revision.details.complaintPolicies, draft.props.complaintPolicies);
 
     const publicProperty = await repository.findPublishedById(id);
     assert.deepEqual(publicProperty?.props.basicDetails, published.props.basicDetails);
     assert.deepEqual(publicProperty?.props.amenities, published.props.amenities);
     assert.equal(publicProperty?.props.pricing.pricePerNight, 2500);
     assert.equal(publicProperty?.props.revision, undefined);
+    assert.deepEqual(publicProperty?.props.houseRules, draft.props.houseRules);
+    assert.equal(publicProperty?.props.complaintPolicies, undefined);
     const pending = await repository.findAdminPropertiesPaginated(PropertyStatus.PENDING_REVIEW, 1, 50);
     assert.ok(pending.properties.some(({ props }) => props.id === id));
 
@@ -398,13 +405,21 @@ test("Mongo Property Repository Integration", async (t) => {
       addressLine: "456 Mountain Road",
       geo: { type: "Point" as const, coordinates: [76.72, 11.48] as [number, number] },
     };
+    const houseRules = { checkInFrom: "16:00", petsAllowed: true };
+    const complaintPolicies: PropertyProps["complaintPolicies"] = [{
+      category: "MISSING_AMENITY",
+      allowedActions: ["FIX_ISSUE", "PARTIAL_REFUND"],
+      maxRefundMinor: 50_000,
+    }];
     const resubmitted = await update.execute({
       hostId,
       propertyId: id,
-      data: { ...changes, location: proposedLocation },
+      data: { ...changes, location: proposedLocation, houseRules, complaintPolicies },
     });
     const revised = resubmitted?.props.revision;
     assert.ok(revised);
+    assert.deepEqual(revised.details.houseRules, houseRules);
+    assert.deepEqual((await repository.findPublishedById(id))?.props.houseRules, draft.props.houseRules);
     await assert.rejects(
       review.execute({
         propertyId: id,
@@ -427,7 +442,13 @@ test("Mongo Property Repository Integration", async (t) => {
     assert.equal(approved?.props.basicDetails.description, "Updated description");
     assert.equal(approved?.props.pricing.pricePerNight, 3200);
     assert.deepEqual(approved?.props.amenities, changes.amenities);
-    assert.equal((await repository.findById(id))?.props.revision, undefined);
+    assert.deepEqual(approved?.props.houseRules, houseRules);
+    assert.equal(approved?.props.complaintPolicies, undefined);
+    assert.ok((await repository.findPublished()).every(({ props }) => props.complaintPolicies === undefined));
+    assert.ok((await repository.searchPublished({ city: "Ooty" })).every(({ props }) => props.complaintPolicies === undefined));
+    const hostCopy = await repository.findByIdAndHostId(id, hostId);
+    assert.deepEqual(hostCopy?.props.complaintPolicies, complaintPolicies);
+    assert.equal(hostCopy?.props.revision, undefined);
 
     const search = await repository.searchPublished({
       bounds: { west: 76.71, south: 11.47, east: 76.73, north: 11.49 },

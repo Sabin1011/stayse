@@ -2,6 +2,11 @@ import { randomUUID } from "node:crypto";
 
 import { PropertyStatus } from "../enums/property-status.enum.js";
 import { PropertyError } from "../errors/property.error.js";
+import {
+  validateComplaintPolicies,
+  type ComplaintPolicy,
+  type HouseRules,
+} from "../policies/property-policy.js";
 
 import type { PropertyType } from "../enums/property-type.enum.js";
 import type { RentalModel } from "../enums/property-type.enum.js";
@@ -93,6 +98,8 @@ export interface PropertyDetails {
   connectivity?: PropertyConnectivity;
   accessibility?: PropertyAccessibility;
   pricing: PropertyPricing;
+  houseRules?: HouseRules | null | undefined;
+  complaintPolicies?: ComplaintPolicy[] | undefined;
 }
 
 export interface PropertyRevision {
@@ -129,7 +136,9 @@ export interface PropertyProps extends PropertyDetails {
 }
 
 export class Property {
-  constructor(public readonly props: PropertyProps) {}
+  constructor(public readonly props: PropertyProps) {
+    validateComplaintPolicies(props.complaintPolicies);
+  }
 
   private ensureEditable(): void {
     if (
@@ -169,6 +178,14 @@ export class Property {
   }
 
   private mergeDetails(input: PropertyDetails, previous: PropertyDetails): PropertyDetails {
+    const complaintPolicies = input.complaintPolicies ?? previous.complaintPolicies;
+    if (input.complaintPolicies === undefined
+      && input.pricing.currency !== previous.pricing.currency
+      && complaintPolicies?.some(({ maxRefundMinor }) => maxRefundMinor !== undefined)) {
+      throw new PropertyError("Set the complaint refund caps again when changing the property currency.");
+    }
+
+    validateComplaintPolicies(complaintPolicies);
     return {
       basicDetails: input.basicDetails,
       location: input.location,
@@ -181,6 +198,8 @@ export class Property {
       connectivity: { ...previous.connectivity, ...input.connectivity },
       accessibility: { ...previous.accessibility, ...input.accessibility },
       pricing: input.pricing,
+      houseRules: input.houseRules === undefined ? previous.houseRules : input.houseRules,
+      complaintPolicies,
     };
   }
 

@@ -400,3 +400,38 @@ test("Property Entity", async (t) => {
     );
   });
 });
+
+test("enforces complaint compensation rules on creation and edits", () => {
+  assert.throws(() => createProperty({
+    complaintPolicies: [{ category: "SAFETY", allowedActions: ["FIX_ISSUE"] }],
+  }), /only be escalated/);
+
+  const property = createProperty({
+    complaintPolicies: [{
+      category: "CLEANLINESS",
+      allowedActions: ["PARTIAL_REFUND"],
+      maxRefundMinor: 10_000,
+    }],
+  });
+  const { complaintPolicies, ...details } = property.props;
+  assert.ok(complaintPolicies);
+  const [policy] = complaintPolicies;
+  assert.ok(policy);
+
+  assert.throws(() => property.updateDetails({
+    ...details, complaintPolicies: [policy, policy],
+  }), /one complaint policy/);
+  assert.throws(() => property.updateDetails({
+    ...details, complaintPolicies: [{ ...policy, maxRefundMinor: undefined }],
+  }), /positive integer refund cap/);
+  assert.throws(() => property.updateDetails({
+    ...details, complaintPolicies: [{ ...policy, allowedActions: ["FIX_ISSUE"] }],
+  }), /only allowed when partial refunds are enabled/);
+  assert.throws(() => property.updateDetails({
+    ...details, pricing: { ...details.pricing, currency: "USD" },
+  }), /changing the property currency/);
+
+  property.updateDetails({ ...details, houseRules: null, complaintPolicies: [] });
+  assert.equal(property.props.houseRules, null);
+  assert.deepEqual(property.props.complaintPolicies, []);
+});

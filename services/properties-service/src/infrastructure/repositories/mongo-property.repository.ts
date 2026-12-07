@@ -15,6 +15,7 @@ import {
 } from "../mappers/property.mapper.js";
 
 const publicPropertyProjection = {
+  complaintPolicies: 0,
   revision: 0,
   revisionReview: 0,
   pendingLocationChange: 0,

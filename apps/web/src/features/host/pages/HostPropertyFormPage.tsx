@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import {
   ArrowLeft,
@@ -23,6 +23,9 @@ import {
   submitPropertyForReview,
 } from "../../../services/api/propertyApi";
 
+import { useAppSelector } from "../../../app/store/hooks";
+import { buildPolicies, readPolicies, type PolicyFormState } from "../propertyPolicies";
+import PropertyPolicyFields from "../components/PropertyPolicyFields";
 import PropertyImageManager from "../components/PropertyImageManager";
 import PropertyAddressSearch from "../components/PropertyAddressSearch";
 
@@ -238,13 +241,69 @@ function CheckboxGroup({
   );
 }
 
+const steps = [
+  { id: "basics", label: "Basic details", fields: ["title", "description", "propertyType", "guestCapacity", "bedrooms", "beds", "bathrooms", "rentalModel", "highlights"] },
+  { id: "location", label: "Location", fields: ["addressLine", "city", "state", "postalCode", "countryCode"] },
+  { id: "amenities", label: "Amenities", fields: ["amenities", "propertyStyles", "suitableFor", "surroundings", "wifiAvailable", "workspaceAvailable", "wheelchairAccessible", "liftAvailable", "stepFreeAccess"] },
+  { id: "pricing", label: "Pricing", fields: ["pricePerNight", "cleaningFee", "currency", "baseGuestCount", "extraGuestFee"] },
+  { id: "policies", label: "Rules & policies", fields: [] },
+  { id: "finish", label: "Finish", fields: [] },
+] as const satisfies readonly { id: string; label: string; fields: readonly (keyof PropertyFormState)[] }[];
+
+type PropertyStep = (typeof steps)[number]["id"];
+
+interface Progress {
+  form: PropertyFormState;
+  policies: PolicyFormState;
+  locationPoint?: PropertyPoint;
+  confirmedAddress?: string;
+  updatedAt?: string;
+  step: PropertyStep;
+}
+
+function readProgress(key: string): Progress | undefined {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) as Progress : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function clearProgress(key: string) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // The property is already saved on the server.
+  }
+}
+
+function formVersion(form: PropertyFormState, policies: PolicyFormState, locationPoint?: PropertyPoint) {
+  return JSON.stringify([form, policies, locationPoint]);
+}
+
 export default function HostPropertyFormPage() {
   const { propertyId } = useParams();
+  const hostId = useAppSelector((state) => state.auth.user?.id);
+  const progressKey = `stayse:property-form:v1:${hostId}:${propertyId ?? "new"}`;
+  return <PropertyForm key={progressKey} propertyId={propertyId} progressKey={progressKey} />;
+}
+
+function PropertyForm({ propertyId, progressKey }: { propertyId?: string; progressKey: string }) {
   const navigate = useNavigate();
-
+  const [searchParams, setSearchParams] = useSearchParams();
   const isEditing = Boolean(propertyId);
+  const [initialProgress] = useState(() => readProgress(progressKey));
+  const [restoredStep, setRestoredStep] = useState<PropertyStep>(() =>
+    isEditing ? "basics" : initialProgress?.step ?? "basics");
+  const step = steps.find(({ id }) => id === (searchParams.get("step") ?? restoredStep)) ?? steps[0];
+  const stepIndex = steps.indexOf(step);
+  const finalStep = step.id === "finish";
 
-  const [form, setForm] = useState<PropertyFormState>(initialForm);
+  const [form, setForm] = useState<PropertyFormState>(() =>
+    !isEditing && initialProgress ? initialProgress.form : initialForm);
+  const [policies, setPolicies] = useState(() => !isEditing && initialProgress ? initialProgress.policies : readPolicies());
+  const [savedVersion, setSavedVersion] = useState<string>();
   const [images, setImages] = useState<PropertyImage[]>([]);
   const [property, setProperty] = useState<PropertyRecord | null>(null);
 
@@ -259,8 +318,8 @@ export default function HostPropertyFormPage() {
   const [fieldErrors, setFieldErrors] = useState<
     Partial<Record<PropertyField, string>>
   >({});
-  const [locationPoint, setLocationPoint] = useState<PropertyPoint>();
-  const [confirmedAddress, setConfirmedAddress] = useState<string>();
+  const [locationPoint, setLocationPoint] = useState<PropertyPoint | undefined>(() => !isEditing ? initialProgress?.locationPoint : undefined);
+  const [confirmedAddress, setConfirmedAddress] = useState<string | undefined>(() => !isEditing ? initialProgress?.confirmedAddress : undefined);
   const address = readAddress(form);
   const addressKey = JSON.stringify(address);
   const pinNeedsConfirmation = Boolean(locationPoint && addressKey !== confirmedAddress);
@@ -279,6 +338,18 @@ export default function HostPropertyFormPage() {
     property.props.status === "CHANGES_REQUESTED";
 
   const [saved, setSaved] = useState(false);
+  const [progressSaved, setProgressSaved] = useState(false);
+  const hasUnsavedDetails = formVersion(form, policies, locationPoint) !== savedVersion || pinNeedsConfirmation;
+  const busy = saving || submitting;
+
+  function goToStep(nextStep: PropertyStep) {
+    setSearchParams((current) => {
+      const params = new URLSearchParams(current);
+      params.set("step", nextStep);
+      return params;
+    });
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
 
   useEffect(() => {
     if (!propertyId) return;
@@ -300,10 +371,9 @@ export default function HostPropertyFormPage() {
 
         setProperty(current);
         setImages(current.props.images);
-        setConfirmedAddress(JSON.stringify(readAddress(editableLocation)));
+        const storedAddress = JSON.stringify(readAddress(editableLocation));
         const legacyCoordinates = editableLocation.coordinates;
-        setLocationPoint(
-          editableLocation.geo ??
+        const storedPoint = editableLocation.geo ??
             (legacyCoordinates &&
             Number.isFinite(legacyCoordinates.longitude) &&
             Number.isFinite(legacyCoordinates.latitude) &&
@@ -316,12 +386,11 @@ export default function HostPropertyFormPage() {
                     legacyCoordinates.latitude,
                   ],
                 }
-              : undefined),
-        );
+              : undefined);
         setFieldErrors({});
         setTouchedFields({});
 
-        setForm({
+        const storedForm: PropertyFormState = {
           title: data.basicDetails.title,
           description: data.basicDetails.description,
           propertyType: data.basicDetails.propertyType,
@@ -355,7 +424,25 @@ export default function HostPropertyFormPage() {
 
           baseGuestCount: String(data.pricing.baseGuestCount ?? 2),
           extraGuestFee: String(data.pricing.extraGuestFee ?? 0),
-        });
+        };
+        const storedPolicies = readPolicies(data.houseRules, data.complaintPolicies);
+        setSavedVersion(formVersion(storedForm, storedPolicies, storedPoint));
+        const editable = current.props.status === "DRAFT"
+          || current.props.status === "CHANGES_REQUESTED"
+          || (current.props.status === "PUBLISHED" && current.props.revision?.status !== "PENDING_REVIEW");
+        const checkpoint = editable && initialProgress?.updatedAt === current.props.updatedAt
+          ? initialProgress
+          : undefined;
+
+        setForm(checkpoint?.form ?? storedForm);
+        setPolicies(checkpoint?.policies ?? storedPolicies);
+        setLocationPoint(checkpoint ? checkpoint.locationPoint : storedPoint);
+        setConfirmedAddress(checkpoint ? checkpoint.confirmedAddress : storedAddress);
+        if (checkpoint) setRestoredStep(checkpoint.step);
+        else if (initialProgress) {
+          clearProgress(progressKey);
+          setError("The server has a newer listing version. The latest saved details are shown.");
+        }
       } catch {
         if (active) {
           setError("Unable to load this property.");
@@ -370,7 +457,7 @@ export default function HostPropertyFormPage() {
     return () => {
       active = false;
     };
-  }, [propertyId]);
+  }, [propertyId, initialProgress, progressKey]);
 
   const validateField = (
     field: PropertyField,
@@ -452,7 +539,8 @@ export default function HostPropertyFormPage() {
     setError("");
   };
 
-  const buildRequest = (): PropertyRequest => ({
+  const buildRequest = (listingPolicies: ReturnType<typeof buildPolicies>): PropertyRequest => ({
+    ...listingPolicies,
     basicDetails: {
       title: form.title.trim(),
       description: form.description.trim(),
@@ -506,44 +594,73 @@ export default function HostPropertyFormPage() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
+    if (!canEdit || busy) return;
+    setError("");
+    setSaved(false);
+    setProgressSaved(false);
     const validation = propertyFormSchema.safeParse(form);
-
+    const errors: Partial<Record<PropertyField, string>> = {};
+    const stepFields: readonly PropertyField[] = step.fields;
     if (!validation.success) {
-      const errors: Partial<Record<PropertyField, string>> = {};
-
       for (const issue of validation.error.issues) {
         const field = issue.path[0] as PropertyField;
-
-        if (!errors[field]) {
+        if ((finalStep || stepFields.includes(field)) && !errors[field]) {
           errors[field] = issue.message;
         }
       }
+    }
 
-      setTouchedFields(
-        Object.fromEntries(
-          Object.keys(form).map((field) => [field, true]),
-        ) as Partial<Record<PropertyField, boolean>>,
-      );
-
+    const firstInvalidField = Object.keys(errors)[0] as PropertyField | undefined;
+    if (firstInvalidField) {
       setFieldErrors(errors);
+      setTouchedFields(Object.fromEntries(Object.keys(errors).map((field) => [field, true])));
       setError("Please correct the highlighted fields before saving.");
-
+      const invalidStep = steps.find(({ fields }) => (fields as readonly PropertyField[]).includes(firstInvalidField));
+      if (finalStep && invalidStep) goToStep(invalidStep.id);
       return;
     }
 
-    if (pinNeedsConfirmation) {
+    if ((finalStep || step.id === "location") && pinNeedsConfirmation) {
       setError("Confirm the map pin for the updated address before saving.");
+      if (finalStep) goToStep("location");
       return;
+    }
+
+    let listingPolicies: ReturnType<typeof buildPolicies> | undefined;
+    if (finalStep || step.id === "policies") {
+      try {
+        listingPolicies = buildPolicies(policies);
+      } catch (validationError) {
+        setError(validationError instanceof Error ? validationError.message : "Check the rules and refund limits.");
+        if (finalStep) goToStep("policies");
+        return;
+      }
     }
 
     setFieldErrors({});
     setTouchedFields({});
+    if (!finalStep) {
+      const nextStep = steps[stepIndex + 1]?.id ?? "finish";
+      try {
+        localStorage.setItem(progressKey, JSON.stringify({
+          form, policies, locationPoint, confirmedAddress, updatedAt: property?.props.updatedAt, step: nextStep,
+        } satisfies Progress));
+      } catch {
+        setError("This browser could not save your progress. Your entries remain on this page.");
+        return;
+      }
+      setProgressSaved(true);
+      goToStep(nextStep);
+      return;
+    }
+
+    if (!listingPolicies) return;
     setSaving(true);
     setSaved(false);
     setError("");
 
     try {
-      const request = buildRequest();
+      const request = buildRequest(listingPolicies);
 
       if (propertyId) {
         const response = await updateProperty(
@@ -553,6 +670,8 @@ export default function HostPropertyFormPage() {
         );
         setProperty(response.property);
         setImages(response.property.props.images);
+        setSavedVersion(formVersion(form, policies, locationPoint));
+        clearProgress(progressKey);
         setSaved(true);
       } else {
         const response = await createProperty(request);
@@ -562,7 +681,8 @@ export default function HostPropertyFormPage() {
           throw new Error("Created property ID was not returned.");
         }
 
-        navigate(`/host/properties/${newId}/edit`, {
+        clearProgress(progressKey);
+        navigate(`/host/properties/${newId}/edit?step=finish`, {
           replace: true,
         });
 
@@ -577,7 +697,7 @@ export default function HostPropertyFormPage() {
   };
 
   const handleSubmitForReview = async () => {
-    if (!propertyId || !canEdit || isPublished || submitting) return;
+    if (!propertyId || !canEdit || isPublished || busy || hasUnsavedDetails || !images.length) return;
 
     try {
       setSubmitting(true);
@@ -643,7 +763,7 @@ export default function HostPropertyFormPage() {
         description={
           isEditing
             ? isPublished ? "Update your published listing." : "Update your property details and manage its photos."
-            : "Add the basic details of your accommodation. You can save it as a draft and manage its photos afterward."
+            : "Complete each step, then create your draft to add photos and submit it for review."
         }
       />
 
@@ -681,9 +801,34 @@ export default function HostPropertyFormPage() {
         </div>
       )}
 
+      <nav aria-label="Property form steps" className="mb-6">
+        <ol className="flex flex-wrap gap-2">
+          {steps.map(({ id, label }) => (
+            <li key={id}>
+              <button
+                type="button"
+                aria-current={step.id === id ? "step" : undefined}
+                disabled={busy}
+                onClick={() => { setError(""); setProgressSaved(false); goToStep(id); }}
+                className={`rounded-xl border px-3 py-2 text-sm font-semibold transition ${step.id === id
+                  ? "border-primary bg-primary text-on-primary"
+                  : "border-border bg-surface text-text-secondary hover:text-primary"}`}
+              >
+                {label}
+              </button>
+            </li>
+          ))}
+        </ol>
+        {canEdit && !saved && (
+          <p role="status" className="mt-3 text-sm text-text-secondary">
+            {progressSaved ? "Progress saved on this browser." : "Save and continue keeps your progress on this browser until you finish."}
+          </p>
+        )}
+      </nav>
+
       <form onSubmit={(event) => void handleSubmit(event)} noValidate>
         <div className="space-y-6">
-          <Card>
+          {step.id === "basics" && <Card>
             <div className="mb-6 flex items-center gap-3">
               <div className="rounded-xl bg-primary/10 p-3 text-primary">
                 <Building2 size={21} />
@@ -877,9 +1022,59 @@ export default function HostPropertyFormPage() {
                 />
               </FormField>
             </div>
-          </Card>
+          </Card>}
 
-          <Card>
+          {step.id === "basics" && <Card>
+            <h2 className="mb-5 font-bold text-text">Rental arrangement</h2>
+
+            <FormField
+              label="Rental model"
+              name="rentalModel"
+              error={fieldErrors.rentalModel}
+            >
+              <select
+                id="rentalModel"
+                value={form.rentalModel}
+                onChange={(event) =>
+                  updateField("rentalModel", event.target.value)
+                }
+                disabled={!canEdit}
+                className={`w-full rounded-xl border bg-surface px-4 py-3.5 text-sm disabled:opacity-50 ${
+                  fieldErrors.rentalModel
+                    ? "border-error"
+                    : "border-border"
+                }`}
+                onBlur={handleFieldBlur("rentalModel")}
+                {...getFieldA11y("rentalModel")}
+              >
+                {RENTAL_MODELS.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+
+            <div className="mt-5">
+              <FormField label="Highlights" name="highlights">
+                <Input
+                  value={form.highlights}
+                  onChange={(event) =>
+                    updateField("highlights", event.target.value)
+                  }
+                  placeholder="Mountain views, Private garden, Fireplace"
+                  disabled={!canEdit}
+                />
+              </FormField>
+
+              <p className="mt-2 text-xs text-text-secondary">
+                Add a few features that make your property special, separated
+                by commas.
+              </p>
+            </div>
+          </Card>}
+
+          {step.id === "location" && <Card>
             <div className="mb-6 flex items-center gap-3">
               <div className="rounded-xl bg-primary/10 p-3 text-primary">
                 <MapPin size={21} />
@@ -1033,9 +1228,150 @@ export default function HostPropertyFormPage() {
                 </Button>
               </div>
             )}
-          </Card>
+          </Card>}
 
-          <Card>
+          {step.id === "amenities" && <Card>
+            <h2 className="mb-5 font-bold text-text">Amenities</h2>
+              <div className="sm:col-span-2">
+                <FormField label="Amenities" name="amenities">
+                  <Input
+                    id="amenities"
+                    value={form.amenities}
+                    onChange={(event) =>
+                      updateField("amenities", event.target.value)
+                    }
+                    placeholder="Wi-Fi, Parking, Kitchen, Air conditioning"
+                    disabled={!canEdit}
+                  />
+                </FormField>
+
+                <p className="mt-2 text-xs text-text-secondary">
+                  Separate amenities with commas.
+                </p>
+              </div>
+          </Card>}
+
+          {step.id === "amenities" && <Card>
+            <h2 className="mb-5 font-bold text-text">
+              Property characteristics
+            </h2>
+
+            <div className="space-y-6">
+              <CheckboxGroup
+                title="Property style"
+                options={PROPERTY_STYLES}
+                selected={form.propertyStyles}
+                onChange={(values) =>
+                  setForm((current) => ({
+                    ...current,
+                    propertyStyles: values,
+                  }))
+                }
+                disabled={!canEdit}
+              />
+
+              <CheckboxGroup
+                title="Suitable for"
+                options={SUITABLE_FOR}
+                selected={form.suitableFor}
+                onChange={(values) =>
+                  setForm((current) => ({
+                    ...current,
+                    suitableFor: values,
+                  }))
+                }
+                disabled={!canEdit}
+              />
+
+              <CheckboxGroup
+                title="Surroundings"
+                options={SURROUNDINGS}
+                selected={form.surroundings}
+                onChange={(values) =>
+                  setForm((current) => ({
+                    ...current,
+                    surroundings: values,
+                  }))
+                }
+                disabled={!canEdit}
+              />
+            </div>
+          </Card>}
+
+          {step.id === "amenities" && <Card>
+            <h2 className="mb-5 font-bold text-text">
+              Connectivity and accessibility
+            </h2>
+
+            <div className="grid gap-6 sm:grid-cols-2">
+              <div>
+                <h3 className="mb-3 text-sm font-semibold text-text">
+                  Connectivity
+                </h3>
+
+                {(
+                  [
+                    ["wifiAvailable", "Wi-Fi available"],
+                    ["workspaceAvailable", "Dedicated workspace"],
+                  ] as const
+                ).map(([field, label]) => (
+                  <label
+                    key={field}
+                    className="mb-3 flex items-center gap-2 text-sm text-text-secondary"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={form[field]}
+                      disabled={!canEdit}
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          [field]: event.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 accent-primary"
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+
+              <div>
+                <h3 className="mb-3 text-sm font-semibold text-text">
+                  Accessibility
+                </h3>
+
+                {(
+                  [
+                    ["wheelchairAccessible", "Wheelchair accessible"],
+                    ["liftAvailable", "Lift available"],
+                    ["stepFreeAccess", "Step-free access"],
+                  ] as const
+                ).map(([field, label]) => (
+                  <label
+                    key={field}
+                    className="mb-3 flex items-center gap-2 text-sm text-text-secondary"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={form[field]}
+                      disabled={!canEdit}
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          [field]: event.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 accent-primary"
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </div>
+          </Card>}
+
+          {step.id === "pricing" && <Card>
             <div className="mb-6 flex items-center gap-3">
               <div className="rounded-xl bg-primary/10 p-3 text-primary">
                 <IndianRupee size={21} />
@@ -1043,11 +1379,11 @@ export default function HostPropertyFormPage() {
 
               <div>
                 <h2 className="font-bold text-text">
-                  Pricing and amenities
+                  Pricing
                 </h2>
 
                 <p className="mt-1 text-xs text-text-secondary">
-                  Set the nightly price and list what your property offers.
+                  Set the nightly price and any additional fees.
                 </p>
               </div>
             </div>
@@ -1162,195 +1498,34 @@ export default function HostPropertyFormPage() {
                 />
               </FormField>
 
-              <div className="sm:col-span-2">
-                <FormField label="Amenities" name="amenities">
-                  <Input
-                    id="amenities"
-                    value={form.amenities}
-                    onChange={(event) =>
-                      updateField("amenities", event.target.value)
-                    }
-                    placeholder="Wi-Fi, Parking, Kitchen, Air conditioning"
-                    disabled={!canEdit}
-                  />
-                </FormField>
 
-                <p className="mt-2 text-xs text-text-secondary">
-                  Separate amenities with commas.
-                </p>
-              </div>
             </div>
-          </Card>
+          </Card>}
 
-          <Card>
-            <h2 className="mb-5 font-bold text-text">Rental arrangement</h2>
+          {step.id === "policies" && (
+            <PropertyPolicyFields
+              value={policies}
+              onChange={(value) => { setPolicies(value); setError(""); }}
+              currency={form.currency}
+              disabled={!canEdit || busy}
+            />
+          )}
 
-            <FormField
-              label="Rental model"
-              name="rentalModel"
-              error={fieldErrors.rentalModel}
-            >
-              <select
-                id="rentalModel"
-                value={form.rentalModel}
-                onChange={(event) =>
-                  updateField("rentalModel", event.target.value)
-                }
-                disabled={!canEdit}
-                className={`w-full rounded-xl border bg-surface px-4 py-3.5 text-sm disabled:opacity-50 ${
-                  fieldErrors.rentalModel
-                    ? "border-error"
-                    : "border-border"
-                }`}
-                onBlur={handleFieldBlur("rentalModel")}
-                {...getFieldA11y("rentalModel")}
-              >
-                {RENTAL_MODELS.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-
-            <div className="mt-5">
-              <FormField label="Highlights" name="highlights">
-                <Input
-                  value={form.highlights}
-                  onChange={(event) =>
-                    updateField("highlights", event.target.value)
-                  }
-                  placeholder="Mountain views, Private garden, Fireplace"
-                  disabled={!canEdit}
-                />
-              </FormField>
-
-              <p className="mt-2 text-xs text-text-secondary">
-                Add a few features that make your property special, separated
-                by commas.
-              </p>
-            </div>
-          </Card>
-
-          <Card>
-            <h2 className="mb-5 font-bold text-text">
-              Property characteristics
-            </h2>
-
-            <div className="space-y-6">
-              <CheckboxGroup
-                title="Property style"
-                options={PROPERTY_STYLES}
-                selected={form.propertyStyles}
-                onChange={(values) =>
-                  setForm((current) => ({
-                    ...current,
-                    propertyStyles: values,
-                  }))
-                }
-                disabled={!canEdit}
-              />
-
-              <CheckboxGroup
-                title="Suitable for"
-                options={SUITABLE_FOR}
-                selected={form.suitableFor}
-                onChange={(values) =>
-                  setForm((current) => ({
-                    ...current,
-                    suitableFor: values,
-                  }))
-                }
-                disabled={!canEdit}
-              />
-
-              <CheckboxGroup
-                title="Surroundings"
-                options={SURROUNDINGS}
-                selected={form.surroundings}
-                onChange={(values) =>
-                  setForm((current) => ({
-                    ...current,
-                    surroundings: values,
-                  }))
-                }
-                disabled={!canEdit}
-              />
-            </div>
-          </Card>
-
-          <Card>
-            <h2 className="mb-5 font-bold text-text">
-              Connectivity and accessibility
-            </h2>
-
-            <div className="grid gap-6 sm:grid-cols-2">
-              <div>
-                <h3 className="mb-3 text-sm font-semibold text-text">
-                  Connectivity
-                </h3>
-
-                {(
-                  [
-                    ["wifiAvailable", "Wi-Fi available"],
-                    ["workspaceAvailable", "Dedicated workspace"],
-                  ] as const
-                ).map(([field, label]) => (
-                  <label
-                    key={field}
-                    className="mb-3 flex items-center gap-2 text-sm text-text-secondary"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={form[field]}
-                      disabled={!canEdit}
-                      onChange={(event) =>
-                        setForm((current) => ({
-                          ...current,
-                          [field]: event.target.checked,
-                        }))
-                      }
-                      className="h-4 w-4 accent-primary"
-                    />
-                    {label}
-                  </label>
-                ))}
-              </div>
-
-              <div>
-                <h3 className="mb-3 text-sm font-semibold text-text">
-                  Accessibility
-                </h3>
-
-                {(
-                  [
-                    ["wheelchairAccessible", "Wheelchair accessible"],
-                    ["liftAvailable", "Lift available"],
-                    ["stepFreeAccess", "Step-free access"],
-                  ] as const
-                ).map(([field, label]) => (
-                  <label
-                    key={field}
-                    className="mb-3 flex items-center gap-2 text-sm text-text-secondary"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={form[field]}
-                      disabled={!canEdit}
-                      onChange={(event) =>
-                        setForm((current) => ({
-                          ...current,
-                          [field]: event.target.checked,
-                        }))
-                      }
-                      className="h-4 w-4 accent-primary"
-                    />
-                    {label}
-                  </label>
-                ))}
-              </div>
-            </div>
-          </Card>
+          {finalStep && (
+            <Card>
+              <h2 className="font-bold text-text">Review your listing</h2>
+              <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                <div><dt className="text-text-secondary">Property</dt><dd>{form.title || "Add basic details"}</dd></div>
+                <div><dt className="text-text-secondary">Location</dt><dd>{[form.city, form.state].filter(Boolean).join(", ") || "Add a location"}</dd></div>
+                <div><dt className="text-text-secondary">Nightly price</dt><dd>{form.pricePerNight ? `${form.currency} ${form.pricePerNight}` : "Add pricing"}</dd></div>
+                <div><dt className="text-text-secondary">Amenities</dt><dd>{splitList(form.amenities).length}</dd></div>
+              </dl>
+              {!isEditing && <p className="mt-4 text-sm text-text-secondary">Create the draft to unlock photo uploads and admin review.</p>}
+              {isEditing && canEdit && !isPublished && hasUnsavedDetails && (
+                <p className="mt-4 text-sm text-text-secondary">Save your changes before submitting the listing for review.</p>
+              )}
+            </Card>
+          )}
 
           <div className="flex flex-col-reverse justify-end gap-3 sm:flex-row">
             <Link to="/host/properties">
@@ -1359,25 +1534,34 @@ export default function HostPropertyFormPage() {
               </Button>
             </Link>
 
+            {stepIndex > 0 && (
+              <Button type="button" variant="outline" disabled={busy} onClick={() => {
+                setError("");
+                goToStep(steps[stepIndex - 1].id);
+              }}>
+                Back
+              </Button>
+            )}
+
             {canEdit && (
               <Button
                 type="submit"
                 isLoading={saving}
-                disabled={saving}
+                disabled={busy}
               >
                 <Save size={17} />
-                {isPublished
+                {!finalStep ? "Save and continue" : isPublished
                   ? revision?.status === "CHANGES_REQUESTED" ? "Resubmit changes" : "Submit changes for review"
-                  : isEditing ? "Save changes" : "Save as draft"}
+                  : isEditing ? "Save changes" : "Create draft"}
               </Button>
             )}
 
-            {isEditing && canEdit && !isPublished && (
+            {finalStep && isEditing && canEdit && !isPublished && (
               <Button
                 type="button"
                 variant="primary"
                 isLoading={submitting}
-                disabled={saving || submitting}
+                disabled={busy || hasUnsavedDetails || !images.length}
                 onClick={() => setShowReviewConfirmation(true)}
               >
                 <Send size={17} />
@@ -1455,12 +1639,12 @@ export default function HostPropertyFormPage() {
         </div>
       )}
 
-      {propertyId && property && (
+      {finalStep && propertyId && property && (
         <div className="mt-7">
           <PropertyImageManager
             propertyId={propertyId}
             images={images}
-            disabled={!canEdit || isPublished}
+            disabled={!canEdit || isPublished || busy}
             onImagesChange={setImages}
           />
         </div>

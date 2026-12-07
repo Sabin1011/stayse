@@ -10,6 +10,24 @@ import {
 
 import { PropertyAmenity } from "../../domain/enums/property-amenity.enum.js";
 
+import { complaintActions, complaintCategories } from "../../domain/policies/property-policy.js";
+
+const localTimeSchema = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+const houseRulesSchema = z.object({
+  checkInFrom: localTimeSchema.optional(),
+  checkOutBy: localTimeSchema.optional(),
+  petsAllowed: z.boolean().optional(),
+  smokingAllowed: z.boolean().optional(),
+  partiesAllowed: z.boolean().optional(),
+  additionalRules: z.array(z.string().trim().min(1).max(300)).max(10).optional(),
+});
+
+const complaintPolicySchema = z.object({
+  category: z.enum(complaintCategories),
+  allowedActions: z.array(z.enum(complaintActions)).min(1).max(complaintActions.length),
+  maxRefundMinor: z.number().int().positive().optional(),
+});
+
 const basicDetailsSchema = z.object({
   title: z.string().trim().min(5).max(150),
   description: z.string().trim().min(20).max(5000),
@@ -94,6 +112,8 @@ export const createPropertySchema = z.object({
   connectivity: connectivitySchema,
   accessibility: accessibilitySchema,
   pricing: pricingSchema,
+  houseRules: houseRulesSchema.nullable().optional(),
+  complaintPolicies: z.array(complaintPolicySchema).max(complaintCategories.length).optional(),
 });
 
 export const updatePropertySchema = createPropertySchema.extend({

@@ -1,3 +1,4 @@
+import { describeComplaintPolicies, describeHouseRules } from "../../host/propertyPolicies";
 
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -73,6 +74,8 @@ function reviewFields(details: PropertyDetails): Record<string, string> {
     "Cleaning fee": `${pricing.currency} ${pricing.cleaningFee}`,
     "Base guest count": String(pricing.baseGuestCount ?? 2),
     "Extra guest fee": `${pricing.currency} ${pricing.extraGuestFee ?? 0}`,
+    "House rules": describeHouseRules(details.houseRules).join("\n") || "None",
+    "Complaint policies": describeComplaintPolicies(details.complaintPolicies, pricing.currency).join("\n") || "None",
   };
 }
 
@@ -235,6 +238,8 @@ export default function AdminPropertyDetailsPage() {
   const live = property.props;
   const revision = live.revision;
   const data = revision ? { ...live, ...revision.details } : live;
+  const houseRules = describeHouseRules(data.houseRules);
+  const complaintPolicies = describeComplaintPolicies(data.complaintPolicies, data.pricing.currency);
 
   const confirmationConfig = {
     approve: {
@@ -423,6 +428,24 @@ export default function AdminPropertyDetailsPage() {
               </p>
             )}
           </div>
+        </div>
+      </Card>
+
+      <Card>
+        <div className="grid gap-6 sm:grid-cols-2">
+          {[
+            { title: "House rules", values: houseRules, empty: "No house rules provided." },
+            { title: "Complaint policies", values: complaintPolicies, empty: "No compensation allowances configured." },
+          ].map(({ title, values, empty }) => (
+            <section key={title}>
+              <h3 className="font-bold text-text">{title}</h3>
+              {values.length > 0 ? (
+                <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-text-secondary">
+                  {values.map((value, index) => <li key={`${index}-${value}`}>{value}</li>)}
+                </ul>
+              ) : <p className="mt-3 text-sm text-text-secondary">{empty}</p>}
+            </section>
+          ))}
         </div>
       </Card>
 

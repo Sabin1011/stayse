@@ -3,9 +3,16 @@ import { Schema, model } from "mongoose";
 
 import type { PropertyRevision } from "../../../../domain/entities/property.entity.js";
 import { PropertyStatus } from "../../../../domain/enums/property-status.enum.js";
-
+import {
+  complaintActions,
+  complaintCategories,
+  type ComplaintPolicy,
+  type HouseRules,
+} from "../../../../domain/policies/property-policy.js";
 
 interface PropertyDocument {
+  houseRules?: HouseRules | null | undefined;
+  complaintPolicies?: ComplaintPolicy[] | undefined;
   hostId: string;
 
   basicDetails: {
@@ -318,6 +325,32 @@ const accessibilitySchema = new Schema(
   { _id: false },
 );
 
+const houseRulesSchema = new Schema<HouseRules>(
+  {
+    checkInFrom: String,
+    checkOutBy: String,
+    petsAllowed: Boolean,
+    smokingAllowed: Boolean,
+    partiesAllowed: Boolean,
+    additionalRules: { type: [String], default: undefined },
+  },
+  { _id: false },
+);
+
+const complaintPolicySchema = new Schema<ComplaintPolicy>(
+  {
+    category: { type: String, enum: complaintCategories, required: true },
+    allowedActions: { type: [String], enum: complaintActions, required: true },
+    maxRefundMinor: Number,
+  },
+  { _id: false },
+);
+
+const policyFields = {
+  houseRules: houseRulesSchema,
+  complaintPolicies: { type: [complaintPolicySchema], default: undefined },
+};
+
 const revisionDetailsSchema = new Schema(
   {
     basicDetails: { type: basicDetailsSchema, required: true },
@@ -327,6 +360,7 @@ const revisionDetailsSchema = new Schema(
     connectivity: connectivitySchema,
     accessibility: accessibilitySchema,
     pricing: { type: pricingSchema, required: true },
+    ...policyFields,
   },
   { _id: false },
 );
@@ -375,6 +409,8 @@ const propertySchema = new Schema(
       type: pricingSchema,
       required: true,
     },
+
+    ...policyFields,
 
     images: {
       type: [imageSchema],

@@ -37,6 +37,8 @@ export class CreatePropertyUseCase {
       }),
 
       pricing: input.data.pricing,
+      houseRules: input.data.houseRules,
+      complaintPolicies: input.data.complaintPolicies,
 
       images: [],
 

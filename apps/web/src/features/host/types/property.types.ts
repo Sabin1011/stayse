@@ -123,6 +123,24 @@ export interface PropertyPricing {
   extraGuestFee?: number;
 }
 
+export interface HouseRules {
+  checkInFrom?: string;
+  checkOutBy?: string;
+  petsAllowed?: boolean;
+  smokingAllowed?: boolean;
+  partiesAllowed?: boolean;
+  additionalRules?: string[];
+}
+
+export type ComplaintCategory = "CLEANLINESS" | "MISSING_AMENITY" | "CHECK_IN" | "NOISE" | "SAFETY" | "OTHER";
+export type ComplaintAction = "FIX_ISSUE" | "PARTIAL_REFUND" | "ESCALATE_TO_ADMIN";
+
+export interface ComplaintPolicy {
+  category: ComplaintCategory;
+  allowedActions: ComplaintAction[];
+  maxRefundMinor?: number;
+}
+
 export interface PropertyDetails {
   basicDetails: PropertyBasicDetails;
   location: PropertyLocation;
@@ -131,6 +149,8 @@ export interface PropertyDetails {
   accessibility?: PropertyAccessibility;
   amenities: string[];
   pricing: PropertyPricing;
+  houseRules?: HouseRules | null;
+  complaintPolicies?: ComplaintPolicy[];
 }
 
 export interface PropertyData extends PropertyDetails {
@@ -161,6 +181,8 @@ export interface PropertyRequest {
   accessibility: PropertyAccessibility;
   amenities: string[];
   pricing: PropertyPricing;
+  houseRules?: HouseRules | null;
+  complaintPolicies?: ComplaintPolicy[];
 }
 
 export interface PropertyReview {
