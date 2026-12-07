@@ -47,10 +47,12 @@ export const getAdminProperties = async (
   page = 1,
   limit = 10,
   status: AdminPropertyFilter = "PENDING_REVIEW",
+  signal?: AbortSignal,
 ): Promise<AdminPropertiesResponse> => {
   const response = await axiosInstance.get<AdminPropertiesResponse>(
     BASE_URL,
     {
+      signal,
       params: {
         page,
         limit,
@@ -77,11 +79,12 @@ export const reviewAdminProperty = async (
   propertyId: string,
   action: AdminPropertyReviewAction,
   note?: string,
+  revisionId?: string,
 ): Promise<AdminPropertyResponse> => {
   const response =
     await axiosInstance.patch<AdminPropertyResponse>(
       `${BASE_URL}/${propertyId}/${action}`,
-      note ? { note } : {},
+      { note: note || undefined, revisionId },
     );
 
   return response.data;

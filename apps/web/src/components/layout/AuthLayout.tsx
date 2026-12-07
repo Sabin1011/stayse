@@ -18,7 +18,7 @@ export default function AuthLayout({ children, title, description }: AuthLayoutP
   const isRegister = pathname === "/register";
 
   return (
-    <main className="min-h-screen bg-background text-text lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+    <main className="min-h-screen bg-background page-wash text-text lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <aside className="relative hidden min-h-screen overflow-hidden bg-slate-900 lg:flex lg:flex-col lg:justify-between">
         <img
           src={HERO_IMAGE}
@@ -29,7 +29,7 @@ export default function AuthLayout({ children, title, description }: AuthLayoutP
         <div className="relative z-10 p-12 xl:p-16">
           <Link to="/" className="inline-flex items-center gap-2 text-2xl font-bold tracking-tight text-white">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20 backdrop-blur-md"><MapPin size={23} /></span>
-            stayse<span className="text-blue-300">.</span>
+            stayse<span className="text-feature-accent">.</span>
           </Link>
         </div>
         <div className="relative z-10 max-w-xl px-12 pb-14 xl:px-16 xl:pb-20">

@@ -96,7 +96,9 @@ export const createPropertySchema = z.object({
   pricing: pricingSchema,
 });
 
-export const updatePropertySchema = createPropertySchema;
+export const updatePropertySchema = createPropertySchema.extend({
+  expectedUpdatedAt: z.string().datetime().optional(),
+});
 
 export type CreatePropertyRequest = z.infer<
   typeof createPropertySchema

@@ -1,8 +1,7 @@
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
-  ArrowLeft,
   ArrowUpDown,
   MapPin,
   SlidersHorizontal,
@@ -10,6 +9,7 @@ import {
   Check,
 } from "lucide-react";
 
+import { useDesktopLayout } from "../../../hooks/useDesktopLayout";
 import PropertyCard from "../../../components/PropertyCard";
 import {
   searchPublishedProperties,
@@ -18,17 +18,26 @@ import type { PropertyRecord } from "../../host/types/property.types";
 
 import SearchEditPanel from "../components/SearchEditPanel";
 
+import { getPropertyCoordinates } from "../../../components/maps/propertyCoordinates";
+
+const PublishedPropertiesMap = lazy(() => import("../../../components/maps/PublishedPropertiesMap"));
+
 type SortOption = "recommended" | "price-low" | "price-high";
 
-const DEFAULT_MAX_PRICE = 10000;
+const MIN_PRICE_RANGE_MAX = 10000;
 
 export default function SearchResultsPage() {
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const bounds = searchParams.get("bounds");
+  const isDesktop = useDesktopLayout();
+  const [showMap, setShowMap] = useState(false);
 
   const destination = searchParams.get("destination")?.trim() || "";
+  const placeName = searchParams.get("placeName")?.trim() || destination;
+  const placeBounds = searchParams.get("placeBounds");
+  const countryCode = searchParams.get("countryCode");
 
-  const adults = Number(searchParams.get("adults") || 2);
+  const adults = Number(searchParams.get("adults") || 0);
   const children = Number(searchParams.get("children") || 0);
   const guests = adults + children;
 
@@ -38,15 +47,15 @@ export default function SearchResultsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [maxPrice, setMaxPrice] = useState(DEFAULT_MAX_PRICE);
+  const [maxPrice, setMaxPrice] = useState<number | null>(null);
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [sortBy, setSortBy] = useState<SortOption>("recommended");
-  const [showMobileFilters, setShowMobileFilters] = useState(false);
+  const filterDialog = useRef<HTMLDialogElement>(null);
 
   // Reset filters when the destination changes.
   useEffect(() => {
     if (previousDestination.current !== destination) {
-      setMaxPrice(DEFAULT_MAX_PRICE);
+      setMaxPrice(null);
       setSelectedCategory("All");
       setSortBy("recommended");
 
@@ -64,7 +73,11 @@ export default function SearchResultsPage() {
         setError(null);
 
         const response = await searchPublishedProperties({
-          ...(destination ? { city: destination } : {}),
+          ...(bounds ? { bounds } : {
+            ...(placeName ? { destination: placeName } : {}),
+            ...(placeBounds ? { placeBounds } : {}),
+            ...(countryCode ? { countryCode } : {}),
+          }),
           ...(Number.isFinite(guests) && guests > 0 ? { guests } : {}),
         });
 
@@ -92,7 +105,7 @@ export default function SearchResultsPage() {
     return () => {
       isActive = false;
     };
-  }, [destination, guests]);
+  }, [bounds, placeName, placeBounds, countryCode, guests]);
 
   // Property types available in the fetched results.
   const categories = useMemo(() => {
@@ -105,10 +118,9 @@ export default function SearchResultsPage() {
 
   // Apply frontend filters and sorting.
   const filteredProperties = useMemo(() => {
-    let result = properties.filter(
-      (property) =>
-        property.props.pricing.pricePerNight <= maxPrice,
-    );
+    let result = maxPrice === null
+      ? [...properties]
+      : properties.filter((property) => property.props.pricing.pricePerNight <= maxPrice);
 
     if (selectedCategory !== "All") {
       result = result.filter(
@@ -142,52 +154,65 @@ export default function SearchResultsPage() {
     return result;
   }, [properties, maxPrice, selectedCategory, sortBy]);
 
+  const mapPins = useMemo(
+    () => filteredProperties.flatMap(({ props }) => {
+      const coordinates = getPropertyCoordinates(props.location);
+      if (!coordinates || !props.id) return [];
+
+      return [{
+        coordinates,
+        stay: { id: props.id, title: props.basicDetails.title },
+      }];
+    }),
+    [filteredProperties],
+  );
+
+  const searchArea = (nextBounds: string) => {
+    const params = new URLSearchParams(searchParams);
+    params.set("bounds", nextBounds);
+    setSearchParams(params, { preventScrollReset: true });
+  };
+
   const clearFilters = () => {
-    setMaxPrice(DEFAULT_MAX_PRICE);
+    setMaxPrice(null);
     setSelectedCategory("All");
     setSortBy("recommended");
   };
 
-  const FilterContent = () => (
+  const priceRangeMax = Math.max(
+    MIN_PRICE_RANGE_MAX,
+    properties.reduce((limit, { props }) => Math.max(limit, Math.ceil(props.pricing.pricePerNight / 500) * 500), 0),
+  );
+  const filterCount = Number(maxPrice !== null) + Number(selectedCategory !== "All");
+
+  const filterContent = (
     <div className="space-y-7">
-      <div className="flex items-center justify-between">
-        <h3 className="font-bold text-slate-900 dark:text-white">
-          Filters
-        </h3>
-
-        <button
-          type="button"
-          onClick={clearFilters}
-          className="text-xs font-bold text-primary hover:underline"
-        >
-          Clear all
-        </button>
-      </div>
-
       {/* Price filter */}
       <section>
         <h4 className="mb-3 text-sm font-bold text-slate-800 dark:text-white">
-          Maximum price per night
+          <label htmlFor="maximum-nightly-price">Maximum price per night</label>
         </h4>
 
         <div className="mb-3 flex items-center justify-between">
-          <span className="text-sm text-slate-500">₹1,000</span>
+          <span className="text-sm text-slate-500">₹0</span>
 
           <span className="text-sm font-bold text-slate-900 dark:text-white">
-            ₹{maxPrice.toLocaleString("en-IN")}
+            {maxPrice === null ? "Any price" : `₹${maxPrice.toLocaleString("en-IN")}`}
           </span>
         </div>
 
         <input
           type="range"
-          min={1000}
-          max={DEFAULT_MAX_PRICE}
+          id="maximum-nightly-price"
+          min={0}
+          max={priceRangeMax}
           step={500}
-          value={maxPrice}
-          onChange={(event) =>
-            setMaxPrice(Number(event.target.value))
-          }
-          className="w-full accent-blue-600"
+          value={maxPrice ?? priceRangeMax}
+          onChange={(event) => {
+            const value = Number(event.target.value);
+            setMaxPrice(value === priceRangeMax ? null : value);
+          }}
+          className="w-full accent-primary"
         />
       </section>
 
@@ -210,7 +235,7 @@ export default function SearchResultsPage() {
                 name="category"
                 checked={selectedCategory === category}
                 onChange={() => setSelectedCategory(category)}
-                className="h-4 w-4 accent-blue-600"
+                className="h-4 w-4 accent-primary"
               />
 
               {category === "All" ? "All property types" : category}
@@ -222,42 +247,35 @@ export default function SearchResultsPage() {
   );
 
   return (
-    <main className="min-h-screen bg-slate-50 pb-16 dark:bg-slate-950">
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <button
-          type="button"
-          onClick={() => navigate("/")}
-          className="mb-6 flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-primary"
-        >
-          <ArrowLeft size={17} />
-          Back to home
-        </button>
-
+    <main className="min-h-screen bg-background page-wash pb-16">
+      <div className="relative isolate mx-auto max-w-[110rem] px-4 py-7 sm:px-6 lg:px-8 2xl:px-12">
         {/* Editable search panel */}
-        <SearchEditPanel />
+        <SearchEditPanel onClear={clearFilters} />
 
         {/* Results heading and sorting */}
-        <section className="mt-9 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
-              Published properties
-            </h2>
-
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              {isLoading
-                ? "Searching properties..."
-                : `${filteredProperties.length} properties found`}
-            </p>
-          </div>
+        <section className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+          <p aria-live="polite" className="text-sm font-semibold text-text-secondary">
+            {isLoading ? "Searching stays…" : `${filteredProperties.length} ${filteredProperties.length === 1 ? "stay" : "stays"}`}
+          </p>
 
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={() => setShowMobileFilters(true)}
-              className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-white lg:hidden"
+              onClick={() => filterDialog.current?.showModal()}
+              className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
             >
               <SlidersHorizontal size={16} />
-              Filters
+              Filters{filterCount > 0 ? ` (${filterCount})` : ""}
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={showMap}
+              onClick={() => setShowMap((visible) => !visible)}
+              className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-white lg:hidden"
+            >
+              <MapPin size={16} />
+              {showMap ? "Show list" : "Show map"}
             </button>
 
             <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-900">
@@ -282,21 +300,14 @@ export default function SearchResultsPage() {
           </div>
         </section>
 
-        {/* Main content */}
-        <div className="mt-6 grid grid-cols-1 gap-7 lg:grid-cols-[260px_1fr]">
-          {/* Desktop filters */}
-          <aside className="hidden h-fit rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900 lg:block">
-            <FilterContent />
-          </aside>
-
-          {/* Property results */}
-          <section>
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(330px,38%)] xl:gap-8">
+          <section className={isDesktop || !showMap ? "min-w-0" : "hidden"}>
             {isLoading ? (
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 2xl:grid-cols-3">
                 {[1, 2, 3].map((item) => (
                   <div
                     key={item}
-                    className="h-80 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800"
+                    className="aspect-[4/3] animate-pulse rounded-2xl bg-surface-secondary"
                   />
                 ))}
               </div>
@@ -313,17 +324,18 @@ export default function SearchResultsPage() {
                 <button
                   type="button"
                   onClick={() => window.location.reload()}
-                  className="mt-5 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white hover:bg-primary-hover"
+                  className="mt-5 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
                 >
                   Try again
                 </button>
               </div>
             ) : filteredProperties.length > 0 ? (
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 2xl:grid-cols-3">
                 {filteredProperties.map((property) => (
                   <PropertyCard
                     key={property.props.id}
                     property={property}
+                    variant="listing"
                   />
                 ))}
               </div>
@@ -342,55 +354,84 @@ export default function SearchResultsPage() {
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="mt-5 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white hover:bg-primary-hover"
+                  className="mt-5 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
                 >
                   Clear filters
                 </button>
               </div>
             )}
           </section>
+
+          {(isDesktop || showMap) && (
+            <aside
+              aria-label="Map of search results"
+              className="min-w-0 lg:sticky lg:top-24 lg:self-start"
+            >
+              <Suspense fallback={<div role="status" className="h-72">Loading map…</div>}>
+                <PublishedPropertiesMap
+                  key={`${destination}:${placeBounds ?? ""}`}
+                  initialBounds={bounds ?? placeBounds}
+                  heightClassName="h-[55svh] min-h-64 lg:h-[calc(100svh-9rem)] lg:min-h-0"
+                  pins={isLoading ? undefined : mapPins}
+                  onSearchArea={searchArea}
+                />
+              </Suspense>
+              {bounds && (
+                <button
+                  type="button"
+                  className="mt-2 text-sm font-semibold text-primary"
+                  onClick={() => {
+                    const params = new URLSearchParams(searchParams);
+                    params.delete("bounds");
+                    setSearchParams(params, { preventScrollReset: true });
+                  }}
+                >
+                  Clear map area
+                </button>
+              )}
+            </aside>
+          )}
         </div>
       </div>
 
-      {/* Mobile filter drawer */}
-      {showMobileFilters && (
-        <div className="fixed inset-0 z-[200] lg:hidden">
-          <button
-            type="button"
-            aria-label="Close filters"
-            onClick={() => setShowMobileFilters(false)}
-            className="absolute inset-0 bg-slate-950/50"
-          />
-
-          <div className="absolute bottom-0 left-0 right-0 max-h-[85vh] overflow-y-auto rounded-t-3xl bg-white p-6 dark:bg-slate-900">
-            <div className="mb-6 flex items-center justify-between">
-              <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
-                Refine your search
-              </h2>
-
-              <button
-                type="button"
-                onClick={() => setShowMobileFilters(false)}
-                aria-label="Close"
-                className="rounded-full p-2 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <FilterContent />
-
+      <dialog
+        ref={filterDialog}
+        aria-labelledby="stay-filters-title"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) filterDialog.current?.close();
+        }}
+        className="m-auto max-h-[85svh] w-[min(94vw,32rem)] rounded-3xl border border-border bg-surface p-0 text-text shadow-xl backdrop:bg-slate-950/45"
+      >
+        <div className="p-6">
+          <div className="mb-5 flex items-center justify-between gap-4">
+            <h2 id="stay-filters-title" className="text-lg font-bold">Filters</h2>
             <button
               type="button"
-              onClick={() => setShowMobileFilters(false)}
-              className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 font-bold text-white hover:bg-primary-hover"
+              aria-label="Close filters"
+              onClick={() => filterDialog.current?.close()}
+              className="rounded-full p-2 hover:bg-surface-secondary"
             >
-              <Check size={17} />
-              Show {filteredProperties.length} properties
+              <X size={18} />
+            </button>
+          </div>
+
+          {filterContent}
+
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-5">
+            <button type="button" onClick={clearFilters} className="text-sm font-semibold underline underline-offset-4">
+              Clear filters
+            </button>
+            <button
+              type="button"
+              onClick={() => filterDialog.current?.close()}
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover"
+            >
+              <Check size={16} />
+              Show {filteredProperties.length} {filteredProperties.length === 1 ? "stay" : "stays"}
             </button>
           </div>
         </div>
-      )}
+      </dialog>
     </main>
   );
 }

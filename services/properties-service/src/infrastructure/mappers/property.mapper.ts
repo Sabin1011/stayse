@@ -5,7 +5,10 @@ import {
   Property,
   type PropertyProps,
   type PropertyReview,
+  type PropertyRevision,
 } from "../../domain/entities/property.entity.js";
+
+import { PropertyStatus } from "../../domain/enums/property-status.enum.js";
 
 export interface PropertyPersistence {
   _id?: Types.ObjectId | string;
@@ -17,6 +20,10 @@ export interface PropertyPersistence {
   images: PropertyProps["images"];
   status: PropertyProps["status"];
   review?: PropertyReview | null;
+  revision?: PropertyRevision | null;
+  revisionReview?: PropertyReview | null;
+  pendingLocationChange?: { id: string; location: PropertyProps["location"] } | null;
+  locationReview?: PropertyReview | null;
   features?: PropertyProps["features"];
   connectivity?: PropertyProps["connectivity"];
   accessibility?: PropertyProps["accessibility"];
@@ -31,23 +38,34 @@ export type PersistedProperty =
 
 export class PropertyMapper {
   static toDomain(document: PersistedProperty): Property {
-    return new Property({
-      id: document._id.toString(),
-      hostId: document.hostId,
+    const details = {
       basicDetails: document.basicDetails,
       location: document.location,
       amenities: document.amenities,
       pricing: document.pricing,
+      features: document.features ?? { propertyStyles: [], suitableFor: [], surroundings: [] },
+      connectivity: document.connectivity ?? {},
+      accessibility: document.accessibility ?? {},
+    };
+    const legacyProposal = document.pendingLocationChange;
+    const revision = document.revision ?? (legacyProposal && {
+      id: legacyProposal.id,
+      status: PropertyStatus.PENDING_REVIEW as const,
+      details: { ...details, location: legacyProposal.location },
+    });
+    const revisionReview = document.revisionReview === undefined
+      ? document.locationReview
+      : document.revisionReview;
+
+    return new Property({
+      ...details,
+      id: document._id.toString(),
+      hostId: document.hostId,
       images: document.images,
       status: document.status,
       review: document.review ?? null,
-      features: document.features ?? {
-        propertyStyles: [],
-        suitableFor: [],
-        surroundings: [],
-      },
-      connectivity: document.connectivity ?? {},
-      accessibility: document.accessibility ?? {},
+      ...(revision && { revision }),
+      ...(revisionReview && { revisionReview }),
       createdAt: document.createdAt,
       updatedAt: document.updatedAt,
     });
@@ -67,6 +85,8 @@ export class PropertyMapper {
       images: props.images,
       status: props.status,
       review: props.review ?? null,
+      ...(props.revision !== undefined && { revision: props.revision }),
+      ...(props.revisionReview !== undefined && { revisionReview: props.revisionReview }),
       features: props.features ?? {
         propertyStyles: [],
         suitableFor: [],

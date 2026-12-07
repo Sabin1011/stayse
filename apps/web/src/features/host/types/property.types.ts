@@ -78,10 +78,24 @@ export interface PropertyLocation {
     latitude: number;
     longitude: number;
   };
-  geoLocation?: {
-    type: "Point";
-    coordinates: [number, number];
-  };
+  geo?: PropertyPoint;
+}
+
+export interface PropertyPoint {
+  type: "Point";
+  coordinates: [longitude: number, latitude: number];
+}
+
+export type PropertyAddress = Pick<
+  PropertyLocation,
+  "addressLine" | "city" | "state" | "postalCode" | "countryCode"
+>;
+
+export interface PropertyLocationResult {
+  id: number;
+  label: string;
+  point: PropertyPoint;
+  address: Partial<PropertyAddress>;
 }
 
 export interface PropertyFeatures {
@@ -109,9 +123,7 @@ export interface PropertyPricing {
   extraGuestFee?: number;
 }
 
-export interface PropertyData {
-  id: string | null;
-  hostId: string;
+export interface PropertyDetails {
   basicDetails: PropertyBasicDetails;
   location: PropertyLocation;
   features?: PropertyFeatures;
@@ -119,9 +131,20 @@ export interface PropertyData {
   accessibility?: PropertyAccessibility;
   amenities: string[];
   pricing: PropertyPricing;
+}
+
+export interface PropertyData extends PropertyDetails {
+  id: string | null;
+  hostId: string;
   images: PropertyImage[];
   status: PropertyStatus;
   review?: PropertyReview | null;
+  revision?: {
+    id: string;
+    status: "PENDING_REVIEW" | "CHANGES_REQUESTED";
+    details: PropertyDetails;
+  } | null;
+  revisionReview?: PropertyReview | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -151,6 +174,14 @@ export interface GetMyPropertiesResponse {
   total: number;
 }
 
+export interface GetMyPropertiesPageResponse extends GetMyPropertiesResponse {
+  page: number;
+  limit: number;
+  totalPages: number;
+  counts: { all: number; drafts: number; published: number };
+}
+
+
 export interface GetPropertyResponse {
   property: PropertyRecord;
 }
@@ -166,6 +197,10 @@ export interface PropertyImageResponse {
 }
 
 export interface PublicPropertyFilters {
+  bounds?: string;
+  destination?: string;
+  placeBounds?: string;
+  countryCode?: string;
   city?: string;
   propertyType?: PropertyType;
   minPrice?: number;

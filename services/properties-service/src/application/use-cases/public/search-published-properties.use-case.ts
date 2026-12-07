@@ -1,20 +1,11 @@
-import type { PropertyRepository } from "../../interfaces/property.repository.js";
-
-interface SearchPublishedPropertiesInput {
-  city?: string;
-  propertyType?: string;
-  minPrice?: number;
-  maxPrice?: number;
-  guests?: number;
-  amenities?: string[];
-}
+import type { PropertyRepository, PublishedPropertyFilters } from "../../interfaces/property.repository.js";
 
 export class SearchPublishedPropertiesUseCase {
   constructor(
     private readonly propertyRepository: PropertyRepository,
   ) {}
 
-  async execute(input: SearchPublishedPropertiesInput) {
+  async execute(input: PublishedPropertyFilters) {
     return this.propertyRepository.searchPublished(input);
   }
 }

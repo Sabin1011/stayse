@@ -1,309 +1,140 @@
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { ArrowUpRight, FileCheck2, RefreshCw } from "lucide-react";
 
-import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  RefreshCw,
-  Search,
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-} from "lucide-react";
-
+import Badge from "../../../components/ui/Badge";
+import Button from "../../../components/ui/Button";
+import PageHeader from "../../../components/ui/PageHeader";
+import ListPagination from "../../../components/pagination/ListPagination";
+import { useListPagination } from "../../../hooks/useListPagination";
 import {
   getAdminHostApplications,
+  type AdminHostApplicationsResponse,
 } from "../../../services/api/adminHostApplicationApi";
+import type { HostApplicationStatus } from "../../host-application/types/hostApplication.types";
 
-import type {
-  HostApplication,
-  HostApplicationStatus,
-} from "../../host-application/types/hostApplication.types";
-
-const statuses: Array<HostApplicationStatus | "ALL"> = [
-  "ALL",
-  "SUBMITTED",
-  "UNDER_REVIEW",
-  "CHANGES_REQUESTED",
-  "APPROVED",
-  "REJECTED",
-];
-
-const statusStyles: Record<string, string> = {
-  DRAFT: "bg-gray-100 text-gray-700",
-  SUBMITTED: "bg-blue-100 text-blue-700",
-  UNDER_REVIEW: "bg-amber-100 text-amber-700",
-  CHANGES_REQUESTED: "bg-orange-100 text-orange-700",
-  APPROVED: "bg-green-100 text-green-700",
-  REJECTED: "bg-red-100 text-red-700",
-};
-
-const formatDate = (value?: string | null) => {
-  if (!value) return "—";
-  return new Date(value).toLocaleDateString("en-IN");
-};
+const statuses = {
+  SUBMITTED: { label: "Submitted", variant: "info" },
+  UNDER_REVIEW: { label: "Under review", variant: "warning" },
+  CHANGES_REQUESTED: { label: "Changes requested", variant: "warning" },
+  APPROVED: { label: "Approved", variant: "success" },
+  REJECTED: { label: "Rejected", variant: "error" },
+  DRAFT: { label: "Draft", variant: "neutral" },
+} as const satisfies Record<HostApplicationStatus, { label: string; variant: string }>;
 
 export default function AdminHostApplicationsPage() {
-  const [applications, setApplications] = useState<HostApplication[]>([]);
-  const [statusFilter, setStatusFilter] =
-    useState<HostApplicationStatus | "ALL">("ALL");
-
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
-  const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
-
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const loadApplications = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const response = await getAdminHostApplications(
-        page,
-        limit,
-        statusFilter === "ALL" ? undefined : statusFilter,
-      );
-
-      setApplications(response.data);
-      setTotal(response.pagination.total);
-      setTotalPages(response.pagination.totalPages);
-    } catch (err: unknown) {
-      const message =
-        (err as { response?: { data?: { message?: string } } })
-          .response?.data?.message;
-
-      setError(message ?? "Unable to load host applications.");
-    } finally {
-      setLoading(false);
-    }
-  }, [page, limit, statusFilter]);
+  const paging = useListPagination();
+  const { page, limit, update } = paging;
+  const { search } = useLocation();
+  const statusParam = paging.params.get("status");
+  const status = statusParam && Object.hasOwn(statuses, statusParam)
+    ? statusParam as HostApplicationStatus
+    : undefined;
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ key: string; data?: AdminHostApplicationsResponse; error?: boolean }>();
+  const key = JSON.stringify([page, limit, status, attempt]);
+  const current = result?.key === key ? result : undefined;
+  const data = current?.data;
+  const refresh = () => setAttempt((count) => count + 1);
 
   useEffect(() => {
-    void loadApplications();
-  }, [loadApplications]);
+    const controller = new AbortController();
+    void getAdminHostApplications(page, limit, status, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setResult({ key, data });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setResult({ key, error: true });
+      });
+    return () => controller.abort();
+  }, [key, page, limit, status]);
 
-  const handleStatusChange = (value: HostApplicationStatus | "ALL") => {
-    setStatusFilter(value);
-    setPage(1);
-  };
-
-  const handleLimitChange = (value: number) => {
-    setLimit(value);
-    setPage(1);
-  };
+  useEffect(() => {
+    if (!data) return;
+    const validPage = Math.min(page, Math.max(1, data.pagination.totalPages));
+    if (validPage !== page) {
+      update({ page: validPage > 1 ? String(validPage) : null }, { replace: true, preventScrollReset: true });
+    }
+  }, [data, page, update]);
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold text-primary">
-            ADMINISTRATION
-          </p>
-          <h1 className="mt-1 text-2xl font-extrabold text-text">
-            Host Applications
-          </h1>
-          <p className="mt-2 text-sm text-text-secondary">
-            Review and manage host verification applications.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => void loadApplications()}
-          disabled={loading}
-          className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-3 text-sm font-semibold text-text hover:border-primary disabled:opacity-50"
-        >
-          <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
-          Refresh
-        </button>
-      </header>
-
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-        >
-          {error}
-        </div>
-      )}
+    <div>
+      <PageHeader
+        title="Host applications"
+        description="Review and manage host verification requests."
+        action={<Button variant="outline" onClick={refresh} disabled={!current}><RefreshCw size={16} /> Refresh</Button>}
+      />
 
       <section className="overflow-hidden rounded-2xl border border-border bg-surface">
-        <div className="flex flex-col gap-4 border-b border-border p-5 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="font-bold text-text">Applications</h2>
-            <p className="mt-1 text-sm text-text-secondary">
-              {total} application{total === 1 ? "" : "s"} found
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <div>
-              <label
-                htmlFor="application-status"
-                className="mb-1.5 block text-xs font-semibold text-text-secondary"
-              >
-                Filter by status
-              </label>
-              <select
-                id="application-status"
-                value={statusFilter}
-                onChange={(event) =>
-                  handleStatusChange(
-                    event.target.value as HostApplicationStatus | "ALL",
-                  )
-                }
-                className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text sm:min-w-48"
-              >
-                {statuses.map((status) => (
-                  <option key={status} value={status}>
-                    {status === "ALL"
-                      ? "All applications"
-                      : status.replaceAll("_", " ")}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="application-limit"
-                className="mb-1.5 block text-xs font-semibold text-text-secondary"
-              >
-                Rows per page
-              </label>
-              <select
-                id="application-limit"
-                value={limit}
-                onChange={(event) =>
-                  handleLimitChange(Number(event.target.value))
-                }
-                className="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-text"
-              >
-                <option value={5}>5</option>
-                <option value={10}>10</option>
-                <option value={20}>20</option>
-                <option value={50}>50</option>
-              </select>
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
+          <h2 className="font-bold text-text">Application queue</h2>
+          <label className="flex items-center gap-2 text-sm text-text-secondary">
+            Status
+            <select
+              value={status ?? ""}
+              onChange={(event) => update({ status: event.target.value || null, page: null }, { preventScrollReset: true })}
+              className="rounded-lg border border-border bg-surface px-3 py-2 text-text"
+            >
+              <option value="">All statuses</option>
+              {Object.entries(statuses).filter(([value]) => value !== "DRAFT").map(([value, entry]) => (
+                <option key={value} value={value}>{entry.label}</option>
+              ))}
+            </select>
+          </label>
         </div>
 
-        {loading ? (
-          <div className="flex items-center justify-center gap-3 p-12 text-sm text-text-secondary">
-            <RefreshCw size={18} className="animate-spin" />
-            Loading applications...
+        {!current ? (
+          <p role="status" className="px-5 py-10 text-sm text-text-secondary">Loading applications…</p>
+        ) : current.error ? (
+          <div className="space-y-4 p-5">
+            <p role="alert" className="text-sm text-error">Unable to load host applications.</p>
+            <Button variant="outline" onClick={refresh}>Try again</Button>
           </div>
-        ) : applications.length === 0 ? (
-          <div className="flex flex-col items-center justify-center p-12 text-center">
-            <Search size={32} className="text-text-secondary" />
-            <h3 className="mt-4 font-bold text-text">
-              No applications found
-            </h3>
-            <p className="mt-2 text-sm text-text-secondary">
-              There are no applications matching this filter.
-            </p>
-          </div>
+        ) : !data?.data.length ? (
+          <p className="px-5 py-10 text-center text-sm text-text-secondary">No applications match this status.</p>
         ) : (
-          <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[700px] text-left">
-                <thead className="bg-background">
-                  <tr className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                    <th className="px-5 py-4">Applicant</th>
-                    <th className="px-5 py-4">Type</th>
-                    <th className="px-5 py-4">Submitted</th>
-                    <th className="px-5 py-4">Status</th>
-                    <th className="px-5 py-4 text-right">Action</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {applications.map((application) => (
-                    <tr
-                      key={application.id}
-                      className="border-t border-border transition hover:bg-background"
+          <ul className="divide-y divide-border">
+            {data.data.map((application) => {
+              const { label, variant } = statuses[application.status];
+              return (
+                <li key={application.id} className="flex flex-wrap items-center gap-3 px-4 py-4 sm:gap-5 sm:px-5">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                    <FileCheck2 size={18} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="break-words font-semibold text-text">{application.applicant?.legalName ?? "Unknown applicant"}</h3>
+                    <p className="break-all text-sm text-text-secondary">{application.applicant?.contactEmail}</p>
+                    <p className="mt-1 text-xs text-text-secondary">
+                      {application.verificationType === "BUSINESS" ? "Business" : "Individual"}
+                      {application.submittedAt && ` · ${new Date(application.submittedAt).toLocaleDateString("en-IN")}`}
+                    </p>
+                  </div>
+                  <div className="ml-auto flex flex-wrap items-center gap-3">
+                    <Badge variant={variant}>{label}</Badge>
+                    <Link
+                      to={`/admin/host-applications/${application.id}${search}`}
+                      className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold text-text hover:border-primary hover:text-primary"
                     >
-                      <td className="px-5 py-4">
-                        <p className="font-semibold text-text">
-                          {application.applicant?.legalName ??
-                            "Unknown applicant"}
-                        </p>
-                        <p className="mt-1 text-sm text-text-secondary">
-                          {application.applicant?.contactEmail ??
-                            "No email provided"}
-                        </p>
-                      </td>
-
-                      <td className="px-5 py-4 text-sm text-text-secondary">
-                        {application.verificationType}
-                      </td>
-
-                      <td className="px-5 py-4 text-sm text-text-secondary">
-                        {formatDate(application.submittedAt)}
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${
-                            statusStyles[application.status] ??
-                            "bg-gray-100 text-gray-700"
-                          }`}
-                        >
-                          {application.status.replaceAll("_", " ")}
-                        </span>
-                      </td>
-
-                      <td className="px-5 py-4 text-right">
-                        <Link
-                          to={`/admin/host-applications/${application.id}`}
-                          className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary transition hover:border-primary hover:bg-primary/5"
-                        >
-                          <Eye size={15} />
-                          View details
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="flex flex-col gap-3 border-t border-border p-5 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-text-secondary">
-                Showing {(page - 1) * limit + 1}–
-                {Math.min(page * limit, total)} of {total} applications
-              </p>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={page <= 1 || loading}
-                  onClick={() => setPage((current) => current - 1)}
-                  className="rounded-lg border border-border p-2 text-text transition hover:bg-background disabled:cursor-not-allowed disabled:opacity-40"
-                  aria-label="Previous page"
-                >
-                  <ChevronLeft size={18} />
-                </button>
-
-                <span className="min-w-20 text-center text-sm font-semibold text-text">
-                  Page {page} of {Math.max(totalPages, 1)}
-                </span>
-
-                <button
-                  type="button"
-                  disabled={page >= totalPages || loading}
-                  onClick={() => setPage((current) => current + 1)}
-                  className="rounded-lg border border-border p-2 text-text transition hover:bg-background disabled:cursor-not-allowed disabled:opacity-40"
-                  aria-label="Next page"
-                >
-                  <ChevronRight size={18} />
-                </button>
-              </div>
-            </div>
-          </>
+                      Review <ArrowUpRight size={15} />
+                    </Link>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
+
+      {data && data.pagination.total > 0 && data.data.length > 0 && (
+        <div className="mt-4">
+          <ListPagination
+            {...data.pagination}
+            pageSizes={paging.pageSizes}
+            onPageChange={paging.setPage}
+            onLimitChange={paging.setLimit}
+          />
+        </div>
+      )}
     </div>
   );
 }

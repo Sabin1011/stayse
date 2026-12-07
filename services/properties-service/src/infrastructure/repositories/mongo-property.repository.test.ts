@@ -6,6 +6,8 @@ import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
 
+import { ReviewPropertyUseCase } from "../../application/use-cases/admin/review-property.use-case.js";
+import { UpdatePropertyUseCase } from "../../application/use-cases/host/update-property.use-case.js";
 import { MongoPropertyRepository } from "./mongo-property.repository.js";
 import { Property } from "../../domain/entities/property.entity.js";
 import type { PropertyProps } from "../../domain/entities/property.entity.js";
@@ -267,6 +269,188 @@ test("Mongo Property Repository Integration", async (t) => {
     },
   );
 
+  await t.test("reloads a moved pin and finds the published property within map bounds", async () => {
+    const hostId = newHostId("map");
+    const draft = await repository.create(createProperty(hostId));
+    const pin = { type: "Point" as const, coordinates: [76.72, 11.48] as [number, number] };
+
+    const id = draft.props.id!;
+    await new UpdatePropertyUseCase(repository).execute({
+      hostId,
+      propertyId: id,
+      data: {
+        ...draft.props,
+        location: { ...draft.props.location, geo: pin },
+      },
+    });
+
+    assert.deepEqual((await repository.findByIdAndHostId(id, hostId))?.props.location.geo, pin);
+
+    const bounds = { west: 76.71, south: 11.47, east: 76.73, north: 11.49 };
+    assert.ok(!(await repository.searchPublished({ bounds })).some(({ props }) => props.id === id));
+
+    await mongoose.connection.collection("properties").updateOne(
+      { _id: new mongoose.Types.ObjectId(id) },
+      { $set: { status: PropertyStatus.PUBLISHED } },
+    );
+
+    assert.deepEqual((await repository.findPublishedById(id))?.props.location.geo, pin);
+    assert.ok((await repository.searchPublished({ bounds, guests: 4 })).some(({ props }) => props.id === id));
+    assert.ok(!(await repository.searchPublished({ bounds, guests: 5 })).some(({ props }) => props.id === id));
+    assert.ok(!(await repository.searchPublished({
+      bounds: { ...bounds, south: 11.49, north: 11.5 },
+    })).some(({ props }) => props.id === id));
+  });
+
+  await t.test("finds typed destinations and scopes a selected destination to its map area", async () => {
+    const hostId = newHostId("destination");
+    const draft = createProperty(hostId);
+    const location = { ...draft.props.location, city: "Testville", state: "Test Hills" };
+    const legacy = await repository.create(createProperty(hostId, {
+      status: PropertyStatus.PUBLISHED,
+      location: {
+        addressLine: location.addressLine,
+        city: location.city,
+        state: location.state,
+        postalCode: location.postalCode,
+        countryCode: location.countryCode,
+      },
+    }));
+    const pinned = await repository.create(createProperty(hostId, {
+      status: PropertyStatus.PUBLISHED,
+      location,
+    }));
+
+    const typed = await repository.searchPublished({ destination: "test hill" });
+    assert.ok(typed.some(({ props }) => props.id === legacy.props.id));
+    assert.ok(typed.some(({ props }) => props.id === pinned.props.id));
+    assert.deepEqual(await repository.searchPublished({ destination: "Test.*Hills" }), []);
+
+    const selected = await repository.searchPublished({
+      destination: "Testville",
+      countryCode: "IN",
+      placeBounds: { west: 75, south: 10, east: 76, north: 11 },
+    });
+    assert.ok(selected.some(({ props }) => props.id === legacy.props.id));
+    assert.ok(!selected.some(({ props }) => props.id === pinned.props.id));
+  });
+
+  await t.test("reviews published listing revisions without exposing them to guests", async () => {
+    const hostId = newHostId("published-edit");
+    const draft = createProperty(hostId);
+    draft.addImage({
+      id: "photo",
+      imageUrl: "https://example.com/stay.jpg",
+      publicId: "stay",
+      uploadedAt: new Date(),
+    });
+    const published = await repository.create(new Property({
+      ...draft.props,
+      status: PropertyStatus.PUBLISHED,
+    }));
+    const id = published.props.id!;
+    const update = new UpdatePropertyUseCase(repository);
+    const review = new ReviewPropertyUseCase(repository);
+    const changes = {
+      ...published.props,
+      basicDetails: { ...published.props.basicDetails, description: "Updated description" },
+      amenities: ["WIFI", "POOL"],
+      pricing: { ...published.props.pricing, pricePerNight: 3200 },
+    };
+
+    const submitted = await update.execute({ hostId, propertyId: id, data: changes });
+    const revision = submitted?.props.revision;
+    assert.ok(revision);
+    assert.equal(revision.status, PropertyStatus.PENDING_REVIEW);
+    assert.equal(revision.details.basicDetails.description, "Updated description");
+    assert.deepEqual(revision.details.amenities, changes.amenities);
+    assert.equal(revision.details.pricing.pricePerNight, 3200);
+
+    const publicProperty = await repository.findPublishedById(id);
+    assert.deepEqual(publicProperty?.props.basicDetails, published.props.basicDetails);
+    assert.deepEqual(publicProperty?.props.amenities, published.props.amenities);
+    assert.equal(publicProperty?.props.pricing.pricePerNight, 2500);
+    assert.equal(publicProperty?.props.revision, undefined);
+    const pending = await repository.findAdminPropertiesPaginated(PropertyStatus.PENDING_REVIEW, 1, 50);
+    assert.ok(pending.properties.some(({ props }) => props.id === id));
+
+    await assert.rejects(
+      update.execute({ hostId, propertyId: id, data: changes }),
+      /already has changes pending review/,
+    );
+
+    await review.execute({
+      propertyId: id,
+      adminUserId: "admin",
+      action: "REQUEST_CHANGES",
+      note: "Verify the new pin.",
+      revisionId: revision.id,
+    });
+    const afterRequest = await repository.findByIdAndHostId(id, hostId);
+    assert.equal(afterRequest?.props.status, PropertyStatus.PUBLISHED);
+    assert.equal(afterRequest?.props.revision?.status, PropertyStatus.CHANGES_REQUESTED);
+    assert.deepEqual(afterRequest?.props.revision?.details.amenities, changes.amenities);
+    assert.equal(afterRequest?.props.revisionReview?.reviewNote, "Verify the new pin.");
+    assert.equal((await repository.findPublishedById(id))?.props.revisionReview, undefined);
+
+    const proposedLocation = {
+      ...published.props.location,
+      addressLine: "456 Mountain Road",
+      geo: { type: "Point" as const, coordinates: [76.72, 11.48] as [number, number] },
+    };
+    const resubmitted = await update.execute({
+      hostId,
+      propertyId: id,
+      data: { ...changes, location: proposedLocation },
+    });
+    const revised = resubmitted?.props.revision;
+    assert.ok(revised);
+    await assert.rejects(
+      review.execute({
+        propertyId: id,
+        adminUserId: "admin",
+        action: "APPROVE",
+        revisionId: revision.id,
+      }),
+      /listing revision has changed/,
+    );
+
+    await review.execute({
+      propertyId: id,
+      adminUserId: "admin",
+      action: "APPROVE",
+      revisionId: revised.id,
+    });
+    const approved = await repository.findPublishedById(id);
+    assert.equal(approved?.props.status, PropertyStatus.PUBLISHED);
+    assert.deepEqual(approved?.props.location, proposedLocation);
+    assert.equal(approved?.props.basicDetails.description, "Updated description");
+    assert.equal(approved?.props.pricing.pricePerNight, 3200);
+    assert.deepEqual(approved?.props.amenities, changes.amenities);
+    assert.equal((await repository.findById(id))?.props.revision, undefined);
+
+    const search = await repository.searchPublished({
+      bounds: { west: 76.71, south: 11.47, east: 76.73, north: 11.49 },
+    });
+    assert.ok(search.some(({ props }) => props.id === id));
+
+    const replacement = await update.execute({
+      hostId,
+      propertyId: id,
+      data: { ...changes, amenities: ["PARKING"] },
+    });
+    assert.ok(replacement?.props.revision);
+    await review.execute({
+      propertyId: id,
+      adminUserId: "admin",
+      action: "REJECT",
+      note: "Amenities could not be confirmed.",
+      revisionId: replacement.props.revision.id,
+    });
+    assert.equal((await repository.findByIdAndHostId(id, hostId))?.props.revision, undefined);
+    assert.deepEqual((await repository.findPublishedById(id))?.props.amenities, changes.amenities);
+  });
+
   await t.test("rejects updates by a different host", async () => {
     const hostId = newHostId("wrong-owner");
     const created = await repository.create(createProperty(hostId));
@@ -294,6 +478,24 @@ test("Mongo Property Repository Integration", async (t) => {
     assert.ok(
       properties.every((property) => property.props.hostId === hostId),
     );
+  });
+
+  await t.test("paginates a host's listings with counts across all statuses", async () => {
+    const hostId = newHostId("host-page");
+    const draft = await repository.create(createProperty(hostId));
+    const published = await repository.create(createProperty(hostId, { status: PropertyStatus.PUBLISHED }));
+    await repository.create(createProperty(newHostId("other-page")));
+
+    const first = await repository.findHostPropertyPage({ hostId, page: 1, limit: 1 });
+    const last = await repository.findHostPropertyPage({ hostId, page: 90, limit: 1 });
+    assert.deepEqual(new Set([first.properties[0]?.props.id, last.properties[0]?.props.id]), new Set([draft.props.id, published.props.id]));
+    assert.equal(last.page, 2);
+    assert.deepEqual(first.counts, { all: 2, drafts: 1, published: 1 });
+
+    const filtered = await repository.findHostPropertyPage({ hostId, page: 1, limit: 5, status: PropertyStatus.PUBLISHED });
+    assert.equal(filtered.total, 1);
+    assert.equal(filtered.properties[0]?.props.id, published.props.id);
+    assert.deepEqual(filtered.counts, first.counts);
   });
 
   await t.test("deletes a draft property owned by the host", async () => {

@@ -68,6 +68,23 @@ export class PropertyController {
         return;
       }
 
+      if (req.query.page !== undefined || req.query.limit !== undefined) {
+        const page = typeof req.query.page === "string" ? Number(req.query.page) : req.query.page === undefined ? 1 : NaN;
+        const limit = typeof req.query.limit === "string" ? Number(req.query.limit) : req.query.limit === undefined ? 10 : NaN;
+        if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
+          res.status(400).json({ message: "Page must be positive and limit must be between 1 and 50." });
+          return;
+        }
+
+        res.json(await this.getMyPropertiesUseCase.getPage({
+          hostId: userId,
+          ...(status && { status }),
+          page,
+          limit,
+        }));
+        return;
+      }
+
         const properties = await this.getMyPropertiesUseCase.execute({
         hostId: userId,
         ...(status ? { status } : {}),
@@ -120,6 +137,7 @@ export class PropertyController {
         propertyId: getRouteParam(req.params.propertyId),
         hostId: userId,
         data: req.body as CreatePropertyRequest,
+        expectedUpdatedAt: req.body.expectedUpdatedAt,
       });
 
       if (!property) {

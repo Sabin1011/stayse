@@ -59,7 +59,18 @@ These are commands inferred from package scripts and Compose configuration. They
 - Properties service reads `MONGODB_URI` and `JWT_ACCESS_SECRET` in Compose.
 - Frontend API base URL is `/api`; Nginx routes auth and properties endpoints.
 - Do not commit `.env`, tokens, passwords, private keys, or API secrets.
-- Keep an `.env.example` with variable names and safe placeholders if the project needs a reproducible setup guide. The uploaded archive did not include one.
+- See `.env.example` for the address search settings.
+
+### Local host address search
+
+Set `PROPERTY_GEOCODER_SEARCH_URL=http://nominatim:8080/search` and a random `NOMINATIM_PASSWORD` in the root `.env`. Run the following commands from the repository root.
+
+```bash
+docker compose up -d --build nominatim properties-service
+docker compose logs -f nominatim
+```
+
+The default first start imports Geofabrik’s Southern India extract into a persistent Docker volume. For a smaller local import, put an `.osm.pbf` extract in `.nominatim/`, set `NOMINATIM_PBF_URL=` and `NOMINATIM_PBF_PATH=/nominatim/input/<filename>.osm.pbf`, and set `NOMINATIM_DATA_VOLUME` to a separate volume name for that dataset. Search coverage follows the imported extract. After the import, sign in as a host and search for a place in **New property → Property location**.
 
 ## Architecture conventions observed
 

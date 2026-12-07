@@ -162,6 +162,11 @@ export class AdminPropertyController {
         adminUserId: userId,
         action,
         note,
+        revisionId: typeof req.body?.revisionId === "string"
+          ? req.body.revisionId
+          : typeof req.body?.locationChangeId === "string"
+            ? req.body.locationChangeId
+            : undefined,
       });
 
       if (!property) {

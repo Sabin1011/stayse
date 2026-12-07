@@ -150,6 +150,7 @@ export interface CurrentUserResponse {
     roles: string[];
     createdAt: string;
     profileImageUrl: string | null;
+    isGoogleLinked: boolean
   };
 }
 

@@ -19,5 +19,10 @@ export interface ExternalIdentityRepository {
     providerUserId: string,
   ): Promise<ExternalIdentity | null>;
 
+  findByUserId(
+    userId: string,
+    provider: "GOOGLE",
+  ): Promise<ExternalIdentity | null>;
+
   create(data: CreateExternalIdentityData): Promise<ExternalIdentity>;
 }

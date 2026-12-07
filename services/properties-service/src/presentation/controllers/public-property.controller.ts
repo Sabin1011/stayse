@@ -92,6 +92,28 @@ export class PublicPropertyController {
         return;
       }
 
+      const bounds = this.parseBounds(req.query.bounds);
+      if (req.query.bounds !== undefined && !bounds) {
+        res.status(400).json({ message: "Invalid map bounds" });
+        return;
+      }
+
+      const placeBounds = this.parseBounds(req.query.placeBounds);
+      const destination = typeof req.query.destination === "string"
+        ? req.query.destination.trim()
+        : undefined;
+      const countryCode = typeof req.query.countryCode === "string"
+        ? req.query.countryCode.toUpperCase()
+        : undefined;
+      if (
+        (req.query.placeBounds !== undefined && !placeBounds) ||
+        (req.query.destination !== undefined && (!destination || destination.length > 200)) ||
+        (req.query.countryCode !== undefined && (!countryCode || !/^[A-Z]{2}$/.test(countryCode)))
+      ) {
+        res.status(400).json({ message: "Invalid destination filter" });
+        return;
+      }
+
       const amenities =
         typeof req.query.amenities === "string"
           ? req.query.amenities
@@ -112,6 +134,10 @@ export class PublicPropertyController {
           ...(maxPrice !== undefined ? { maxPrice } : {}),
           ...(guests !== undefined ? { guests } : {}),
           ...(amenities.length ? { amenities } : {}),
+          ...(bounds ? { bounds } : {}),
+          ...(destination ? { destination } : {}),
+          ...(placeBounds ? { placeBounds } : {}),
+          ...(countryCode ? { countryCode } : {}),
         });
 
       res.status(200).json({
@@ -122,6 +148,28 @@ export class PublicPropertyController {
       next(error);
     }
   };
+
+  private parseBounds(value: unknown) {
+    if (typeof value !== "string") return undefined;
+
+    const parts = value.split(",");
+    if (parts.length !== 4) return undefined;
+
+    const [west, south, east, north] = parts.map((part) =>
+      this.parseNumber(part),
+    );
+    if (
+      west === undefined || Math.abs(west) > 180 ||
+      east === undefined || Math.abs(east) > 180 ||
+      south === undefined || Math.abs(south) > 90 ||
+      north === undefined || Math.abs(north) > 90 ||
+      south >= north || west === east
+    ) {
+      return undefined;
+    }
+
+    return { west, south, east, north };
+  }
 
   private parseNumber(value: unknown): number | undefined {
     if (typeof value !== "string" || !value.trim()) {

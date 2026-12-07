@@ -10,6 +10,7 @@ export interface UserProfile {
   roles: string[];
   createdAt: string;
   profileImageUrl: string | null;
+  isGoogleLinked: boolean;
 }
 
 export interface GetProfileResponse {

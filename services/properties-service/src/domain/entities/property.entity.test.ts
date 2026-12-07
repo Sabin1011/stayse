@@ -389,7 +389,7 @@ test("Property Entity", async (t) => {
     );
   });
 
-  await t.test("does not allow editing a published property", () => {
+  await t.test("does not allow adding images to a published property", () => {
     const property = createProperty({
       status: PropertyStatus.PUBLISHED,
     });

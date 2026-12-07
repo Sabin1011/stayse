@@ -5,6 +5,7 @@ import type { RefreshSessionRepository } from "../interfaces/repositories/refres
 import type { OtpHasher } from "../interfaces/security/otp-hasher.interface.js";
 
 import { AppError } from "../errors/app-error.js";
+import type { ExternalIdentityRepository } from "../interfaces/repositories/external-identity-repository.interface.js";
 
 export interface VerifyEmailChangeOtpInput {
   userId: string;
@@ -19,9 +20,22 @@ export class VerifyEmailChangeOtp {
     private readonly emailChangeRepository: EmailChangeRepository,
     private readonly refreshSessionRepository: RefreshSessionRepository,
     private readonly otpHasher: OtpHasher,
+    private readonly externalIdentityRepository: ExternalIdentityRepository,
   ) {}
 
   async execute(input: VerifyEmailChangeOtpInput): Promise<void> {
+    const googleIdentity =
+      await this.externalIdentityRepository.findByUserId(
+        input.userId,
+        "GOOGLE",
+      );
+
+    if (googleIdentity) {
+      throw new AppError(
+        "Email address cannot be changed for Google-linked accounts",
+        "GOOGLE_EMAIL_CHANGE_NOT_ALLOWED",
+      );
+    }
     const newEmail = input.newEmail.trim().toLowerCase();
 
     const challenge =

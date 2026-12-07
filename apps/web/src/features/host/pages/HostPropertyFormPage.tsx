@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import {
@@ -24,18 +24,24 @@ import {
 } from "../../../services/api/propertyApi";
 
 import PropertyImageManager from "../components/PropertyImageManager";
+import PropertyAddressSearch from "../components/PropertyAddressSearch";
 
 import type {
+  PropertyAddress,
   PropertyImage,
+  PropertyLocationResult,
+  PropertyPoint,
   PropertyRecord,
   PropertyRequest,
 } from "../types/property.types";
 
 import type { FormEvent } from "react";
 
-import {
-  propertyFormSchema,
-} from "../validation/property.schema";
+import { propertyFormSchema } from "../validation/property.schema";
+
+const PropertyLocationPicker = lazy(
+  () => import("../components/PropertyLocationPicker"),
+);
 
 interface PropertyFormState {
   title: string;
@@ -66,7 +72,6 @@ interface PropertyFormState {
   stepFreeAccess: boolean;
   baseGuestCount: string;
   extraGuestFee: string;
-
 }
 
 const initialForm: PropertyFormState = {
@@ -98,8 +103,17 @@ const initialForm: PropertyFormState = {
   stepFreeAccess: false,
   baseGuestCount: "2",
   extraGuestFee: "0",
-
 };
+
+function readAddress(address: PropertyAddress): PropertyAddress {
+  return {
+    addressLine: address.addressLine.trim(),
+    city: address.city.trim(),
+    state: address.state.trim(),
+    postalCode: address.postalCode.trim(),
+    countryCode: address.countryCode.trim().toUpperCase(),
+  };
+}
 
 function getErrorMessage(error: unknown): string {
   if (
@@ -129,7 +143,6 @@ function getErrorMessage(error: unknown): string {
 
   return "Something went wrong. Please try again.";
 }
-
 
 const PROPERTY_TYPES = [
   ["APARTMENT", "Apartment"],
@@ -178,7 +191,6 @@ const SURROUNDINGS = [
   ["QUIET_AREA", "Quiet area"],
   ["GARDEN", "Garden"],
 ] as const;
-
 
 function CheckboxGroup({
   title,
@@ -240,15 +252,33 @@ export default function HostPropertyFormPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [showReviewConfirmation, setShowReviewConfirmation] = useState(false);
 
   type PropertyField = keyof PropertyFormState;
 
-  const [fieldErrors, setFieldErrors] = useState<Partial<Record<PropertyField, string>>>({});
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<PropertyField, string>>
+  >({});
+  const [locationPoint, setLocationPoint] = useState<PropertyPoint>();
+  const [confirmedAddress, setConfirmedAddress] = useState<string>();
+  const address = readAddress(form);
+  const addressKey = JSON.stringify(address);
+  const pinNeedsConfirmation = Boolean(locationPoint && addressKey !== confirmedAddress);
 
-const canEdit =
-  !property ||
-  property.props.status === "DRAFT" ||
-  property.props.status === "CHANGES_REQUESTED";
+  const [touchedFields, setTouchedFields] = useState<
+    Partial<Record<PropertyField, boolean>>
+  >({});
+
+  const isPublished = property?.props.status === "PUBLISHED";
+  const revision = property?.props.revision;
+  const revisionPending = revision?.status === "PENDING_REVIEW";
+  const canEdit =
+    (isPublished && !revisionPending) ||
+    !property ||
+    property.props.status === "DRAFT" ||
+    property.props.status === "CHANGES_REQUESTED";
+
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     if (!propertyId) return;
@@ -265,10 +295,31 @@ const canEdit =
         if (!active) return;
 
         const current = response.property;
-        const data = current.props;
+        const data = current.props.revision?.details ?? current.props;
+        const editableLocation = data.location;
 
         setProperty(current);
-        setImages(data.images);
+        setImages(current.props.images);
+        setConfirmedAddress(JSON.stringify(readAddress(editableLocation)));
+        const legacyCoordinates = editableLocation.coordinates;
+        setLocationPoint(
+          editableLocation.geo ??
+            (legacyCoordinates &&
+            Number.isFinite(legacyCoordinates.longitude) &&
+            Number.isFinite(legacyCoordinates.latitude) &&
+            Math.abs(legacyCoordinates.longitude) <= 180 &&
+            Math.abs(legacyCoordinates.latitude) <= 90
+              ? {
+                  type: "Point",
+                  coordinates: [
+                    legacyCoordinates.longitude,
+                    legacyCoordinates.latitude,
+                  ],
+                }
+              : undefined),
+        );
+        setFieldErrors({});
+        setTouchedFields({});
 
         setForm({
           title: data.basicDetails.title,
@@ -278,11 +329,11 @@ const canEdit =
           bedrooms: String(data.basicDetails.bedrooms),
           beds: String(data.basicDetails.beds),
           bathrooms: String(data.basicDetails.bathrooms),
-          addressLine: data.location.addressLine,
-          city: data.location.city,
-          state: data.location.state,
-          postalCode: data.location.postalCode,
-          countryCode: data.location.countryCode,
+          addressLine: editableLocation.addressLine,
+          city: editableLocation.city,
+          state: editableLocation.state,
+          postalCode: editableLocation.postalCode,
+          countryCode: editableLocation.countryCode,
           amenities: data.amenities.join(", "),
           pricePerNight: String(data.pricing.pricePerNight),
           cleaningFee: String(data.pricing.cleaningFee),
@@ -304,7 +355,6 @@ const canEdit =
 
           baseGuestCount: String(data.pricing.baseGuestCount ?? 2),
           extraGuestFee: String(data.pricing.extraGuestFee ?? 0),
-
         });
       } catch {
         if (active) {
@@ -322,42 +372,58 @@ const canEdit =
     };
   }, [propertyId]);
 
-const updateField = (
-  field: PropertyField,
-  value: string,
-) => {
-  setForm((current) => ({
-    ...current,
-    [field]: value,
-  }));
+  const validateField = (
+    field: PropertyField,
+    value: PropertyFormState[PropertyField],
+    currentForm: PropertyFormState = form,
+  ) => {
+    const result = propertyFormSchema.safeParse({
+      ...currentForm,
+      [field]: value,
+    });
 
-  setFieldErrors((current) => {
-    const updated = { ...current };
-    delete updated[field];
-    return updated;
+    const issue = result.success
+      ? undefined
+      : result.error.issues.find((item) => item.path[0] === field);
+
+    setFieldErrors((current) => {
+      const updated = { ...current };
+
+      if (issue) {
+        updated[field] = issue.message;
+      } else {
+        delete updated[field];
+      }
+
+      return updated;
+    });
+  };
+
+  const updateField = (field: PropertyField, value: string) => {
+    const updated = { ...form, [field]: value };
+
+    setForm(updated);
+
+    if (touchedFields[field]) {
+      validateField(field, value, updated);
+    }
+
+    setError("");
+  };
+
+  const handleFieldBlur = (field: PropertyField) => () => {
+    setTouchedFields((current) => ({
+      ...current,
+      [field]: true,
+    }));
+
+    validateField(field, form[field]);
+  };
+
+  const getFieldA11y = (field: PropertyField) => ({
+    "aria-invalid": Boolean(fieldErrors[field]),
+    "aria-describedby": fieldErrors[field] ? `${field}-error` : undefined,
   });
-
-  setError("");
-};
-
-  const validateField = (field: PropertyField) => {
-  const result = propertyFormSchema.safeParse(form);
-
-  const issue = result.success
-    ? undefined
-    : result.error.issues.find(
-        (item) => item.path[0] === field,
-      );
-
-  setFieldErrors((current) => ({
-    ...current,
-    [field]: issue?.message,
-  }));
-};
-
-const handleFieldBlur = (field: PropertyField) => () => {
-  validateField(field);
-};
 
   const splitList = (value: string) =>
     value
@@ -365,12 +431,35 @@ const handleFieldBlur = (field: PropertyField) => () => {
       .map((item) => item.trim())
       .filter(Boolean);
 
+  const selectLocation = (result: PropertyLocationResult) => {
+    const selectedAddress = readAddress({
+      addressLine: result.address.addressLine ?? "",
+      city: result.address.city ?? "",
+      state: result.address.state ?? "",
+      postalCode: result.address.postalCode ?? "",
+      countryCode: result.address.countryCode ?? "",
+    });
+    setForm((current) => ({ ...current, ...selectedAddress }));
+    setLocationPoint(result.point);
+    setConfirmedAddress(JSON.stringify(selectedAddress));
+    setFieldErrors((current) => {
+      const remaining = { ...current };
+      for (const field of Object.keys(selectedAddress) as (keyof PropertyAddress)[]) {
+        delete remaining[field];
+      }
+      return remaining;
+    });
+    setError("");
+  };
+
   const buildRequest = (): PropertyRequest => ({
     basicDetails: {
       title: form.title.trim(),
       description: form.description.trim(),
-      propertyType: form.propertyType as PropertyRequest["basicDetails"]["propertyType"],
-      rentalModel: form.rentalModel as PropertyRequest["basicDetails"]["rentalModel"],
+      propertyType:
+        form.propertyType as PropertyRequest["basicDetails"]["propertyType"],
+      rentalModel:
+        form.rentalModel as PropertyRequest["basicDetails"]["rentalModel"],
       guestCapacity: Number(form.guestCapacity),
       bedrooms: Number(form.bedrooms),
       beds: Number(form.beds),
@@ -379,17 +468,17 @@ const handleFieldBlur = (field: PropertyField) => () => {
     },
 
     location: {
-      addressLine: form.addressLine.trim(),
-      city: form.city.trim(),
-      state: form.state.trim(),
-      postalCode: form.postalCode.trim(),
-      countryCode: form.countryCode.trim().toUpperCase(),
+      ...address,
+      ...(locationPoint ? { geo: locationPoint } : {}),
     },
 
     features: {
-      propertyStyles: form.propertyStyles as PropertyRequest["features"]["propertyStyles"],
-      suitableFor: form.suitableFor as PropertyRequest["features"]["suitableFor"],
-      surroundings: form.surroundings as PropertyRequest["features"]["surroundings"],
+      propertyStyles:
+        form.propertyStyles as PropertyRequest["features"]["propertyStyles"],
+      suitableFor:
+        form.suitableFor as PropertyRequest["features"]["suitableFor"],
+      surroundings:
+        form.surroundings as PropertyRequest["features"]["surroundings"],
     },
 
     connectivity: {
@@ -414,90 +503,103 @@ const handleFieldBlur = (field: PropertyField) => () => {
     },
   });
 
-const handleSubmit = async (
-  event: FormEvent<HTMLFormElement>,
-) => {
-  event.preventDefault();
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
 
-  const validation = propertyFormSchema.safeParse(form);
+    const validation = propertyFormSchema.safeParse(form);
 
-  if (!validation.success) {
-    const errors: Partial<Record<PropertyField, string>> = {};
+    if (!validation.success) {
+      const errors: Partial<Record<PropertyField, string>> = {};
 
-    for (const issue of validation.error.issues) {
-      const field = issue.path[0] as PropertyField;
+      for (const issue of validation.error.issues) {
+        const field = issue.path[0] as PropertyField;
 
-      if (!errors[field]) {
-        errors[field] = issue.message;
-      }
-    }
-
-    setFieldErrors(errors);
-    setError("Please correct the highlighted fields before saving.");
-
-    return;
-  }
-
-  setFieldErrors({});
-  setSaving(true);
-  setError("");
-
-  try {
-    const request = buildRequest();
-
-    if (propertyId) {
-      await updateProperty(propertyId, request);
-    } else {
-      const response = await createProperty(request);
-      const newId = response.property.props.id;
-
-      if (!newId) {
-        throw new Error("Created property ID was not returned.");
+        if (!errors[field]) {
+          errors[field] = issue.message;
+        }
       }
 
-      navigate(`/host/properties/${newId}/edit`, {
-        replace: true,
-      });
+      setTouchedFields(
+        Object.fromEntries(
+          Object.keys(form).map((field) => [field, true]),
+        ) as Partial<Record<PropertyField, boolean>>,
+      );
+
+      setFieldErrors(errors);
+      setError("Please correct the highlighted fields before saving.");
 
       return;
     }
 
-    const refreshed = await getMyPropertyById(propertyId!);
+    if (pinNeedsConfirmation) {
+      setError("Confirm the map pin for the updated address before saving.");
+      return;
+    }
 
-    setProperty(refreshed.property);
-    setImages(refreshed.property.props.images);
-  } catch (submitError) {
-    setError(getErrorMessage(submitError));
-  } finally {
-    setSaving(false);
-  }
-};
-
-const handleSubmitForReview = async () => {
-if (!propertyId || !canEdit) return;
-
-  const confirmed = window.confirm(
-    "Are you sure you want to submit this property for admin review? You will not be able to edit it while it is under review.",
-  );
-
-  if (!confirmed) return;
-
-  try {
-    setSubmitting(true);
+    setFieldErrors({});
+    setTouchedFields({});
+    setSaving(true);
+    setSaved(false);
     setError("");
 
-    await submitPropertyForReview(propertyId);
+    try {
+      const request = buildRequest();
 
-    const refreshed = await getMyPropertyById(propertyId);
+      if (propertyId) {
+        const response = await updateProperty(
+          propertyId,
+          request,
+          isPublished ? property?.props.updatedAt : undefined,
+        );
+        setProperty(response.property);
+        setImages(response.property.props.images);
+        setSaved(true);
+      } else {
+        const response = await createProperty(request);
+        const newId = response.property.props.id;
 
-    setProperty(refreshed.property);
-    setImages(refreshed.property.props.images);
-  } catch (submitError) {
-    setError(getErrorMessage(submitError));
-  } finally {
-    setSubmitting(false);
-  }
-};
+        if (!newId) {
+          throw new Error("Created property ID was not returned.");
+        }
+
+        navigate(`/host/properties/${newId}/edit`, {
+          replace: true,
+        });
+
+        return;
+      }
+
+    } catch (submitError) {
+      setError(getErrorMessage(submitError));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSubmitForReview = async () => {
+    if (!propertyId || !canEdit || isPublished || submitting) return;
+
+    try {
+      setSubmitting(true);
+      setError("");
+
+      await submitPropertyForReview(propertyId);
+
+      setShowReviewConfirmation(false);
+
+      navigate("/host/properties", {
+        replace: true,
+        state: {
+          successMessage:
+            "Your property has been submitted successfully for admin review.",
+        },
+      });
+    } catch (submitError) {
+      setError(getErrorMessage(submitError));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -540,18 +642,35 @@ if (!propertyId || !canEdit) return;
         title={isEditing ? "Edit property" : "Create a property"}
         description={
           isEditing
-            ? "Update your property details and manage its photos."
+            ? isPublished ? "Update your published listing." : "Update your property details and manage its photos."
             : "Add the basic details of your accommodation. You can save it as a draft and manage its photos afterward."
         }
       />
 
-    {!canEdit && (
-    <div className="mb-5 rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm text-text">
-        This property is currently{" "}
-        {property?.props.status.replaceAll("_", " ").toLowerCase()}.
-        Editing and image changes are unavailable for this status.
-    </div>
-    )}
+      {isPublished && (
+        <div className="mb-5 space-y-2 rounded-xl border border-border bg-surface p-4 text-sm">
+          <p>{revisionPending
+            ? "Your changes are pending admin review. Guests still see the approved listing."
+            : "Submit your changes for admin review. Guests will see them after approval."}</p>
+          {property?.props.revisionReview?.reviewNote && (
+            <p>Admin feedback: {property.props.revisionReview.reviewNote}</p>
+          )}
+        </div>
+      )}
+
+      {saved && (
+        <p role="status" className="mb-5 text-sm">
+          {isPublished ? "Changes submitted for review." : "Changes saved."}
+        </p>
+      )}
+
+      {!canEdit && !isPublished && (
+        <div className="mb-5 rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm text-text">
+          This property is currently{" "}
+          {property?.props.status.replaceAll("_", " ").toLowerCase()}.
+          Editing and image changes are unavailable for this status.
+        </div>
+      )}
 
       {error && (
         <div
@@ -571,9 +690,7 @@ if (!propertyId || !canEdit) return;
               </div>
 
               <div>
-                <h2 className="font-bold text-text">
-                  Basic information
-                </h2>
+                <h2 className="font-bold text-text">Basic information</h2>
 
                 <p className="mt-1 text-xs text-text-secondary">
                   Tell guests about your accommodation.
@@ -587,7 +704,7 @@ if (!propertyId || !canEdit) return;
                   label="Property title"
                   name="title"
                   required
-                    error={fieldErrors.title}
+                  error={fieldErrors.title}
                 >
                   <Input
                     id="title"
@@ -601,30 +718,37 @@ if (!propertyId || !canEdit) return;
                     onBlur={handleFieldBlur("title")}
                     required
                     disabled={!canEdit}
+                    hasError={Boolean(fieldErrors.title)}
+                    {...getFieldA11y("title")}
                   />
                 </FormField>
               </div>
 
               <div className="sm:col-span-2">
                 <FormField
-                label="Description"
-                name="description"
-                required
-                error={fieldErrors.description}
+                  label="Description"
+                  name="description"
+                  required
+                  error={fieldErrors.description}
                 >
-                <textarea
+                  <textarea
                     id="description"
                     value={form.description}
-                    onChange={(event) => updateField("description", event.target.value)}
+                    onChange={(event) =>
+                      updateField("description", event.target.value)
+                    }
                     onBlur={handleFieldBlur("description")}
                     placeholder="Describe your property, its atmosphere and what makes it special..."
                     rows={5}
                     maxLength={5000}
                     disabled={!canEdit}
                     className={`w-full resize-y rounded-xl border bg-surface px-4 py-3.5 text-sm text-text outline-none transition placeholder:text-text-secondary/70 focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-50 ${
-                    fieldErrors.description ? "border-error" : "border-border"
+                      fieldErrors.description
+                        ? "border-error"
+                        : "border-border"
                     }`}
-                />
+                    {...getFieldA11y("description")}
+                  />
                 </FormField>
               </div>
 
@@ -632,6 +756,7 @@ if (!propertyId || !canEdit) return;
                 label="Property type"
                 name="propertyType"
                 required
+                error={fieldErrors.propertyType}
               >
                 <select
                   id="propertyType"
@@ -640,15 +765,19 @@ if (!propertyId || !canEdit) return;
                     updateField("propertyType", event.target.value)
                   }
                   disabled={!canEdit}
-                  className="w-full rounded-xl border border-border bg-surface px-4 py-3.5 text-sm text-text outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-50"
+                  className={`w-full rounded-xl border bg-surface px-4 py-3.5 text-sm text-text outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-50 ${
+                    fieldErrors.propertyType
+                      ? "border-error"
+                      : "border-border"
+                  }`}
+                  onBlur={handleFieldBlur("propertyType")}
+                  {...getFieldA11y("propertyType")}
                 >
-
-                {PROPERTY_TYPES.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-
+                  {PROPERTY_TYPES.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
                 </select>
               </FormField>
 
@@ -656,6 +785,7 @@ if (!propertyId || !canEdit) return;
                 label="Maximum guest capacity"
                 name="guestCapacity"
                 required
+                error={fieldErrors.guestCapacity}
               >
                 <Input
                   id="guestCapacity"
@@ -669,10 +799,18 @@ if (!propertyId || !canEdit) return;
                   }
                   required
                   disabled={!canEdit}
+                  onBlur={handleFieldBlur("guestCapacity")}
+                  hasError={Boolean(fieldErrors.guestCapacity)}
+                  {...getFieldA11y("guestCapacity")}
                 />
               </FormField>
 
-              <FormField label="Bedrooms" name="bedrooms" required>
+              <FormField
+                label="Bedrooms"
+                name="bedrooms"
+                required
+                error={fieldErrors.bedrooms}
+              >
                 <Input
                   id="bedrooms"
                   type="number"
@@ -685,10 +823,18 @@ if (!propertyId || !canEdit) return;
                   }
                   required
                   disabled={!canEdit}
+                  onBlur={handleFieldBlur("bedrooms")}
+                  hasError={Boolean(fieldErrors.bedrooms)}
+                  {...getFieldA11y("bedrooms")}
                 />
               </FormField>
 
-              <FormField label="Beds" name="beds" required>
+              <FormField
+                label="Beds"
+                name="beds"
+                required
+                error={fieldErrors.beds}
+              >
                 <Input
                   id="beds"
                   type="number"
@@ -701,10 +847,18 @@ if (!propertyId || !canEdit) return;
                   }
                   required
                   disabled={!canEdit}
+                  onBlur={handleFieldBlur("beds")}
+                  hasError={Boolean(fieldErrors.beds)}
+                  {...getFieldA11y("beds")}
                 />
               </FormField>
 
-              <FormField label="Bathrooms" name="bathrooms" required>
+              <FormField
+                label="Bathrooms"
+                name="bathrooms"
+                required
+                error={fieldErrors.bathrooms}
+              >
                 <Input
                   id="bathrooms"
                   type="number"
@@ -717,6 +871,9 @@ if (!propertyId || !canEdit) return;
                   }
                   required
                   disabled={!canEdit}
+                  onBlur={handleFieldBlur("bathrooms")}
+                  hasError={Boolean(fieldErrors.bathrooms)}
+                  {...getFieldA11y("bathrooms")}
                 />
               </FormField>
             </div>
@@ -729,9 +886,7 @@ if (!propertyId || !canEdit) return;
               </div>
 
               <div>
-                <h2 className="font-bold text-text">
-                  Property location
-                </h2>
+                <h2 className="font-bold text-text">Property location</h2>
 
                 <p className="mt-1 text-xs text-text-secondary">
                   Enter the address where guests will stay.
@@ -739,12 +894,16 @@ if (!propertyId || !canEdit) return;
               </div>
             </div>
 
+            {canEdit && (
+              <PropertyAddressSearch onSelect={selectLocation} disabled={saving || submitting} />
+            )}
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <FormField
                   label="Address"
                   name="addressLine"
                   required
+                  error={fieldErrors.addressLine}
                 >
                   <Input
                     id="addressLine"
@@ -756,11 +915,19 @@ if (!propertyId || !canEdit) return;
                     minLength={5}
                     required
                     disabled={!canEdit}
+                    onBlur={handleFieldBlur("addressLine")}
+                    hasError={Boolean(fieldErrors.addressLine)}
+                    {...getFieldA11y("addressLine")}
                   />
                 </FormField>
               </div>
 
-              <FormField label="City" name="city" required>
+              <FormField
+                label="City"
+                name="city"
+                required
+                error={fieldErrors.city}
+              >
                 <Input
                   id="city"
                   value={form.city}
@@ -769,10 +936,18 @@ if (!propertyId || !canEdit) return;
                   }
                   required
                   disabled={!canEdit}
+                  onBlur={handleFieldBlur("city")}
+                  hasError={Boolean(fieldErrors.city)}
+                  {...getFieldA11y("city")}
                 />
               </FormField>
 
-              <FormField label="State" name="state" required>
+              <FormField
+                label="State"
+                name="state"
+                required
+                error={fieldErrors.state}
+              >
                 <Input
                   id="state"
                   value={form.state}
@@ -781,6 +956,9 @@ if (!propertyId || !canEdit) return;
                   }
                   required
                   disabled={!canEdit}
+                  onBlur={handleFieldBlur("state")}
+                  hasError={Boolean(fieldErrors.state)}
+                  {...getFieldA11y("state")}
                 />
               </FormField>
 
@@ -788,6 +966,7 @@ if (!propertyId || !canEdit) return;
                 label="Postal code"
                 name="postalCode"
                 required
+                error={fieldErrors.postalCode}
               >
                 <Input
                   id="postalCode"
@@ -799,6 +978,9 @@ if (!propertyId || !canEdit) return;
                   maxLength={12}
                   required
                   disabled={!canEdit}
+                  onBlur={handleFieldBlur("postalCode")}
+                  hasError={Boolean(fieldErrors.postalCode)}
+                  {...getFieldA11y("postalCode")}
                 />
               </FormField>
 
@@ -806,6 +988,7 @@ if (!propertyId || !canEdit) return;
                 label="Country code"
                 name="countryCode"
                 required
+                error={fieldErrors.countryCode}
               >
                 <Input
                   id="countryCode"
@@ -816,9 +999,40 @@ if (!propertyId || !canEdit) return;
                   maxLength={2}
                   required
                   disabled={!canEdit}
+                  onBlur={handleFieldBlur("countryCode")}
+                  hasError={Boolean(fieldErrors.countryCode)}
+                  {...getFieldA11y("countryCode")}
                 />
               </FormField>
             </div>
+            <Suspense fallback={<p className="mt-6">Loading map…</p>}>
+              <PropertyLocationPicker
+                point={locationPoint}
+                onChange={(point) => {
+                  setLocationPoint(point);
+                  setConfirmedAddress(addressKey);
+                  setError("");
+                }}
+                disabled={!canEdit || saving || submitting}
+              />
+            </Suspense>
+            {canEdit && pinNeedsConfirmation && (
+              <div className="mt-3 space-y-2">
+                <p role="status" className="text-sm text-text-secondary">
+                  The address changed. Move the pin or confirm the current pin before saving.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setConfirmedAddress(addressKey);
+                    setError("");
+                  }}
+                >
+                  Confirm current pin
+                </Button>
+              </div>
+            )}
           </Card>
 
           <Card>
@@ -843,6 +1057,7 @@ if (!propertyId || !canEdit) return;
                 label="Price per night"
                 name="pricePerNight"
                 required
+                error={fieldErrors.pricePerNight}
               >
                 <Input
                   id="pricePerNight"
@@ -856,10 +1071,17 @@ if (!propertyId || !canEdit) return;
                   placeholder="e.g. 2500"
                   required
                   disabled={!canEdit}
+                  onBlur={handleFieldBlur("pricePerNight")}
+                  hasError={Boolean(fieldErrors.pricePerNight)}
+                  {...getFieldA11y("pricePerNight")}
                 />
               </FormField>
 
-              <FormField label="Cleaning fee" name="cleaningFee">
+              <FormField
+                label="Cleaning fee"
+                name="cleaningFee"
+                error={fieldErrors.cleaningFee}
+              >
                 <Input
                   id="cleaningFee"
                   type="number"
@@ -870,10 +1092,18 @@ if (!propertyId || !canEdit) return;
                     updateField("cleaningFee", event.target.value)
                   }
                   disabled={!canEdit}
+                  onBlur={handleFieldBlur("cleaningFee")}
+                  hasError={Boolean(fieldErrors.cleaningFee)}
+                  {...getFieldA11y("cleaningFee")}
                 />
               </FormField>
 
-              <FormField label="Currency" name="currency" required>
+              <FormField
+                label="Currency"
+                name="currency"
+                required
+                error={fieldErrors.currency}
+              >
                 <Input
                   id="currency"
                   value={form.currency}
@@ -883,10 +1113,17 @@ if (!propertyId || !canEdit) return;
                   maxLength={3}
                   required
                   disabled={!canEdit}
+                  onBlur={handleFieldBlur("currency")}
+                  hasError={Boolean(fieldErrors.currency)}
+                  {...getFieldA11y("currency")}
                 />
               </FormField>
 
-              <FormField label="Base guest count" name="baseGuestCount">
+              <FormField
+                label="Base guest count"
+                name="baseGuestCount"
+                error={fieldErrors.baseGuestCount}
+              >
                 <Input
                   id="baseGuestCount"
                   type="number"
@@ -898,10 +1135,17 @@ if (!propertyId || !canEdit) return;
                     updateField("baseGuestCount", event.target.value)
                   }
                   disabled={!canEdit}
+                  onBlur={handleFieldBlur("baseGuestCount")}
+                  hasError={Boolean(fieldErrors.baseGuestCount)}
+                  {...getFieldA11y("baseGuestCount")}
                 />
               </FormField>
 
-              <FormField label="Extra guest fee" name="extraGuestFee">
+              <FormField
+                label="Extra guest fee"
+                name="extraGuestFee"
+                error={fieldErrors.extraGuestFee}
+              >
                 <Input
                   id="extraGuestFee"
                   type="number"
@@ -912,15 +1156,14 @@ if (!propertyId || !canEdit) return;
                     updateField("extraGuestFee", event.target.value)
                   }
                   disabled={!canEdit}
+                  onBlur={handleFieldBlur("extraGuestFee")}
+                  hasError={Boolean(fieldErrors.extraGuestFee)}
+                  {...getFieldA11y("extraGuestFee")}
                 />
               </FormField>
 
-
               <div className="sm:col-span-2">
-                <FormField
-                  label="Amenities"
-                  name="amenities"
-                >
+                <FormField label="Amenities" name="amenities">
                   <Input
                     id="amenities"
                     value={form.amenities}
@@ -939,19 +1182,33 @@ if (!propertyId || !canEdit) return;
             </div>
           </Card>
 
-
           <Card>
             <h2 className="mb-5 font-bold text-text">Rental arrangement</h2>
 
-            <FormField label="Rental model" name="rentalModel">
+            <FormField
+              label="Rental model"
+              name="rentalModel"
+              error={fieldErrors.rentalModel}
+            >
               <select
+                id="rentalModel"
                 value={form.rentalModel}
-                onChange={(event) => updateField("rentalModel", event.target.value)}
+                onChange={(event) =>
+                  updateField("rentalModel", event.target.value)
+                }
                 disabled={!canEdit}
-                className="w-full rounded-xl border border-border bg-surface px-4 py-3.5 text-sm disabled:opacity-50"
+                className={`w-full rounded-xl border bg-surface px-4 py-3.5 text-sm disabled:opacity-50 ${
+                  fieldErrors.rentalModel
+                    ? "border-error"
+                    : "border-border"
+                }`}
+                onBlur={handleFieldBlur("rentalModel")}
+                {...getFieldA11y("rentalModel")}
               >
                 {RENTAL_MODELS.map(([value, label]) => (
-                  <option key={value} value={value}>{label}</option>
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
                 ))}
               </select>
             </FormField>
@@ -960,19 +1217,25 @@ if (!propertyId || !canEdit) return;
               <FormField label="Highlights" name="highlights">
                 <Input
                   value={form.highlights}
-                  onChange={(event) => updateField("highlights", event.target.value)}
+                  onChange={(event) =>
+                    updateField("highlights", event.target.value)
+                  }
                   placeholder="Mountain views, Private garden, Fireplace"
                   disabled={!canEdit}
                 />
               </FormField>
+
               <p className="mt-2 text-xs text-text-secondary">
-                Add a few features that make your property special, separated by commas.
+                Add a few features that make your property special, separated
+                by commas.
               </p>
             </div>
           </Card>
 
           <Card>
-            <h2 className="mb-5 font-bold text-text">Property characteristics</h2>
+            <h2 className="mb-5 font-bold text-text">
+              Property characteristics
+            </h2>
 
             <div className="space-y-6">
               <CheckboxGroup
@@ -980,7 +1243,10 @@ if (!propertyId || !canEdit) return;
                 options={PROPERTY_STYLES}
                 selected={form.propertyStyles}
                 onChange={(values) =>
-                  setForm((current) => ({ ...current, propertyStyles: values }))
+                  setForm((current) => ({
+                    ...current,
+                    propertyStyles: values,
+                  }))
                 }
                 disabled={!canEdit}
               />
@@ -990,7 +1256,10 @@ if (!propertyId || !canEdit) return;
                 options={SUITABLE_FOR}
                 selected={form.suitableFor}
                 onChange={(values) =>
-                  setForm((current) => ({ ...current, suitableFor: values }))
+                  setForm((current) => ({
+                    ...current,
+                    suitableFor: values,
+                  }))
                 }
                 disabled={!canEdit}
               />
@@ -1000,7 +1269,10 @@ if (!propertyId || !canEdit) return;
                 options={SURROUNDINGS}
                 selected={form.surroundings}
                 onChange={(values) =>
-                  setForm((current) => ({ ...current, surroundings: values }))
+                  setForm((current) => ({
+                    ...current,
+                    surroundings: values,
+                  }))
                 }
                 disabled={!canEdit}
               />
@@ -1008,17 +1280,26 @@ if (!propertyId || !canEdit) return;
           </Card>
 
           <Card>
-            <h2 className="mb-5 font-bold text-text">Connectivity and accessibility</h2>
+            <h2 className="mb-5 font-bold text-text">
+              Connectivity and accessibility
+            </h2>
 
             <div className="grid gap-6 sm:grid-cols-2">
               <div>
-                <h3 className="mb-3 text-sm font-semibold text-text">Connectivity</h3>
+                <h3 className="mb-3 text-sm font-semibold text-text">
+                  Connectivity
+                </h3>
 
-                {([
-                  ["wifiAvailable", "Wi-Fi available"],
-                  ["workspaceAvailable", "Dedicated workspace"],
-                ] as const).map(([field, label]) => (
-                  <label key={field} className="mb-3 flex items-center gap-2 text-sm text-text-secondary">
+                {(
+                  [
+                    ["wifiAvailable", "Wi-Fi available"],
+                    ["workspaceAvailable", "Dedicated workspace"],
+                  ] as const
+                ).map(([field, label]) => (
+                  <label
+                    key={field}
+                    className="mb-3 flex items-center gap-2 text-sm text-text-secondary"
+                  >
                     <input
                       type="checkbox"
                       checked={form[field]}
@@ -1037,14 +1318,21 @@ if (!propertyId || !canEdit) return;
               </div>
 
               <div>
-                <h3 className="mb-3 text-sm font-semibold text-text">Accessibility</h3>
+                <h3 className="mb-3 text-sm font-semibold text-text">
+                  Accessibility
+                </h3>
 
-                {([
-                  ["wheelchairAccessible", "Wheelchair accessible"],
-                  ["liftAvailable", "Lift available"],
-                  ["stepFreeAccess", "Step-free access"],
-                ] as const).map(([field, label]) => (
-                  <label key={field} className="mb-3 flex items-center gap-2 text-sm text-text-secondary">
+                {(
+                  [
+                    ["wheelchairAccessible", "Wheelchair accessible"],
+                    ["liftAvailable", "Lift available"],
+                    ["stepFreeAccess", "Step-free access"],
+                  ] as const
+                ).map(([field, label]) => (
+                  <label
+                    key={field}
+                    className="mb-3 flex items-center gap-2 text-sm text-text-secondary"
+                  >
                     <input
                       type="checkbox"
                       checked={form[field]}
@@ -1064,14 +1352,9 @@ if (!propertyId || !canEdit) return;
             </div>
           </Card>
 
-
           <div className="flex flex-col-reverse justify-end gap-3 sm:flex-row">
             <Link to="/host/properties">
-              <Button
-                type="button"
-                variant="outline"
-                fullWidth
-              >
+              <Button type="button" variant="outline" fullWidth>
                 Cancel
               </Button>
             </Link>
@@ -1083,34 +1366,101 @@ if (!propertyId || !canEdit) return;
                 disabled={saving}
               >
                 <Save size={17} />
-                {isEditing ? "Save changes" : "Save as draft"}
+                {isPublished
+                  ? revision?.status === "CHANGES_REQUESTED" ? "Resubmit changes" : "Submit changes for review"
+                  : isEditing ? "Save changes" : "Save as draft"}
               </Button>
             )}
 
-            {isEditing && canEdit && (
-                <Button
-                    type="button"
-                    variant="primary"
-                    isLoading={submitting}
-                    disabled={saving || submitting}
-                    onClick={() => void handleSubmitForReview()}
-                >
-                    <Send size={17} />
-                        {property?.props.status === "CHANGES_REQUESTED"
-                        ? "Resubmit for Review"
-                        : "Submit for Review"}
-                </Button>
+            {isEditing && canEdit && !isPublished && (
+              <Button
+                type="button"
+                variant="primary"
+                isLoading={submitting}
+                disabled={saving || submitting}
+                onClick={() => setShowReviewConfirmation(true)}
+              >
+                <Send size={17} />
+                {property?.props.status === "CHANGES_REQUESTED"
+                  ? "Resubmit for Review"
+                  : "Submit for Review"}
+              </Button>
             )}
           </div>
         </div>
       </form>
+
+      {showReviewConfirmation && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !submitting) {
+              setShowReviewConfirmation(false);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="review-confirmation-title"
+            aria-describedby="review-confirmation-description"
+            className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-xl"
+          >
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <Send size={22} />
+            </div>
+
+            <h2
+              id="review-confirmation-title"
+              className="text-lg font-bold text-text"
+            >
+              {property?.props.status === "CHANGES_REQUESTED"
+                ? "Resubmit property for review?"
+                : "Submit property for review?"}
+            </h2>
+
+            <p
+              id="review-confirmation-description"
+              className="mt-2 text-sm leading-6 text-text-secondary"
+            >
+              {property?.props.status === "CHANGES_REQUESTED"
+                ? "Are you sure you want to resubmit this property? The admin team will review your updated details."
+                : "Are you sure you want to submit this property for admin review? You will not be able to edit the property while it is under review."}
+            </p>
+
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={submitting}
+                onClick={() => setShowReviewConfirmation(false)}
+              >
+                Cancel
+              </Button>
+
+              <Button
+                type="button"
+                variant="primary"
+                isLoading={submitting}
+                disabled={submitting}
+                onClick={() => void handleSubmitForReview()}
+              >
+                <Send size={16} />
+                {property?.props.status === "CHANGES_REQUESTED"
+                  ? "Confirm resubmission"
+                  : "Yes, submit for review"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {propertyId && property && (
         <div className="mt-7">
           <PropertyImageManager
             propertyId={propertyId}
             images={images}
-            disabled={!canEdit}
+            disabled={!canEdit || isPublished}
             onImagesChange={setImages}
           />
         </div>

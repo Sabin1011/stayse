@@ -15,4 +15,13 @@ export class GetMyPropertiesUseCase {
       input.status,
     );
   }
+
+  async getPage(input: {
+    hostId: string;
+    status?: PropertyStatus;
+    page: number;
+    limit: number;
+  }) {
+    return this.propertyRepository.findHostPropertyPage(input);
+  }
 }

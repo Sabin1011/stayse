@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -18,12 +19,90 @@ import {
   type AdminPropertyReviewAction,
 } from "../../../services/api/adminPropertyApi";
 
-import type {
-  PropertyRecord,
-} from "../../host/types/property.types";
+import { getPropertyCoordinates } from "../../../components/maps/propertyCoordinates";
+import type { PropertyDetails, PropertyLocation, PropertyRecord } from "../../host/types/property.types";
+
+const PublishedPropertiesMap = lazy(() => import("../../../components/maps/PublishedPropertiesMap"));
+
+function ReviewLocation({ label, location }: { label: string; location: PropertyLocation }) {
+  const coordinates = getPropertyCoordinates(location);
+
+  return (
+    <div>
+      <h3 className="font-bold text-text">{label}</h3>
+      <p className="mt-2 text-sm text-text-secondary">
+        {location.addressLine}, {location.city}, {location.state}, {location.postalCode}, {location.countryCode}
+      </p>
+      {coordinates && (
+        <>
+          <p className="my-2 text-xs text-text-secondary">
+            Latitude {coordinates[1]}, longitude {coordinates[0]}
+          </p>
+          <Suspense fallback={<p role="status">Loading map…</p>}>
+            <PublishedPropertiesMap pins={[{ coordinates }]} />
+          </Suspense>
+        </>
+      )}
+    </div>
+  );
+}
+
+function reviewFields(details: PropertyDetails): Record<string, string> {
+  const { basicDetails, amenities, features, connectivity, accessibility, pricing } = details;
+  const yesNo = (value?: boolean) => value ? "Yes" : "No";
+  return {
+    Title: basicDetails.title,
+    Description: basicDetails.description,
+    "Property type": basicDetails.propertyType,
+    "Rental model": basicDetails.rentalModel ?? "ENTIRE_PLACE",
+    "Guest capacity": String(basicDetails.guestCapacity),
+    Bedrooms: String(basicDetails.bedrooms),
+    Beds: String(basicDetails.beds),
+    Bathrooms: String(basicDetails.bathrooms),
+    Highlights: basicDetails.highlights?.join(", ") || "None",
+    Amenities: amenities.join(", ") || "None",
+    "Property styles": features?.propertyStyles.join(", ") || "None",
+    "Suitable for": features?.suitableFor.join(", ") || "None",
+    Surroundings: features?.surroundings.join(", ") || "None",
+    WiFi: yesNo(connectivity?.wifiAvailable),
+    Workspace: yesNo(connectivity?.workspaceAvailable),
+    "Wheelchair accessible": yesNo(accessibility?.wheelchairAccessible),
+    Lift: yesNo(accessibility?.liftAvailable),
+    "Step-free access": yesNo(accessibility?.stepFreeAccess),
+    "Price per night": `${pricing.currency} ${pricing.pricePerNight}`,
+    "Cleaning fee": `${pricing.currency} ${pricing.cleaningFee}`,
+    "Base guest count": String(pricing.baseGuestCount ?? 2),
+    "Extra guest fee": `${pricing.currency} ${pricing.extraGuestFee ?? 0}`,
+  };
+}
+
+function RevisionChanges({ live, proposed }: { live: PropertyDetails; proposed: PropertyDetails }) {
+  const current = reviewFields(live);
+  const changes = Object.entries(reviewFields(proposed)).filter(([name, value]) => current[name] !== value);
+  if (!changes.length) return null;
+
+  return (
+    <Card>
+      <h3 className="font-bold text-text">Proposed listing changes</h3>
+      <dl className="mt-4 space-y-4">
+        {changes.map(([name, value]) => (
+          <div key={name} className="border-t border-border pt-3">
+            <dt className="text-sm font-semibold">{name}</dt>
+            <dd className="mt-2 grid gap-3 whitespace-pre-wrap text-sm sm:grid-cols-2">
+              <p><span className="font-semibold">Current</span><br />{current[name]}</p>
+              <p><span className="font-semibold">Proposed</span><br />{value}</p>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}
 
 export default function AdminPropertyDetailsPage() {
   const { propertyId } = useParams();
+  const { search } = useLocation();
+  const queuePath = `/admin/properties${search}`;
   const navigate = useNavigate();
 
   const [property, setProperty] = useState<PropertyRecord | null>(null);
@@ -31,6 +110,9 @@ export default function AdminPropertyDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  const [confirmationAction, setConfirmationAction] =
+    useState<AdminPropertyReviewAction | null>(null);
 
   const loadProperty = useCallback(async () => {
     if (!propertyId) return;
@@ -62,26 +144,35 @@ export default function AdminPropertyDetailsPage() {
     void loadProperty();
   }, [loadProperty]);
 
-  const handleReview = async (
+  // Open the custom confirmation modal.
+  const openConfirmation = (
     action: AdminPropertyReviewAction,
   ) => {
-    if (!propertyId) return;
+    setError("");
 
-    if (
-      action !== "approve" &&
-      !note.trim()
-    ) {
+    if (action !== "approve" && !note.trim()) {
       setError(
         "Enter a reason before requesting changes or rejecting this property.",
       );
       return;
     }
 
-    const confirmation = window.confirm(
-      `Are you sure you want to ${action.replace("-", " ")} this property?`,
-    );
+    setConfirmationAction(action);
+  };
 
-    if (!confirmation) return;
+  // Perform the selected review action after confirmation.
+  const handleReview = async (
+    action: AdminPropertyReviewAction,
+  ) => {
+    if (!propertyId || submitting) return;
+
+    if (action !== "approve" && !note.trim()) {
+      setConfirmationAction(null);
+      setError(
+        "Enter a reason before requesting changes or rejecting this property.",
+      );
+      return;
+    }
 
     try {
       setSubmitting(true);
@@ -91,9 +182,12 @@ export default function AdminPropertyDetailsPage() {
         propertyId,
         action,
         note.trim(),
+        property?.props.revision?.id,
       );
 
-      navigate("/admin/properties", {
+      setConfirmationAction(null);
+
+      navigate(queuePath, {
         replace: true,
       });
     } catch (err: unknown) {
@@ -127,8 +221,9 @@ export default function AdminPropertyDetailsPage() {
         <p className="text-sm text-red-600">
           {error || "Property not found."}
         </p>
+
         <Link
-          to="/admin/properties"
+          to={queuePath}
           className="mt-4 inline-block text-sm font-semibold text-primary"
         >
           Back to property reviews
@@ -137,7 +232,43 @@ export default function AdminPropertyDetailsPage() {
     );
   }
 
-  const data = property.props;
+  const live = property.props;
+  const revision = live.revision;
+  const data = revision ? { ...live, ...revision.details } : live;
+
+  const confirmationConfig = {
+    approve: {
+      title: revision ? "Approve listing changes?" : "Approve this property?",
+      description: revision
+        ? "Guests will see the revised listing after approval."
+        : "The listing will become visible to guests after approval.",
+      confirmLabel: revision ? "Approve changes" : "Yes, approve property",
+      icon: <CheckCircle2 size={22} />,
+      confirmVariant: "primary" as const,
+    },
+    "request-changes": {
+      title: "Request changes?",
+      description: revision
+        ? "The current listing will stay live while the host updates the revision using your feedback."
+        : "The host will need to review your feedback and update the property before resubmitting it.",
+      confirmLabel: "Yes, request changes",
+      icon: <MessageSquare size={22} />,
+      confirmVariant: "primary" as const,
+    },
+    reject: {
+      title: revision ? "Reject listing changes?" : "Reject this property?",
+      description: revision
+        ? "The current listing will stay live and the host will see your reason for rejecting the revision."
+        : "This action will record your rejection decision and the reason provided below.",
+      confirmLabel: revision ? "Reject changes" : "Yes, reject property",
+      icon: <XCircle size={22} />,
+      confirmVariant: "outline" as const,
+    },
+  };
+
+  const activeConfirmation = confirmationAction
+    ? confirmationConfig[confirmationAction]
+    : null;
 
   return (
     <div className="space-y-6">
@@ -146,7 +277,7 @@ export default function AdminPropertyDetailsPage() {
         description="Inspect the submitted property details, location, pricing and images."
         action={
           <Link
-            to="/admin/properties"
+            to={queuePath}
             className="flex items-center gap-2 text-sm font-semibold text-primary"
           >
             <ArrowLeft size={17} />
@@ -156,7 +287,10 @@ export default function AdminPropertyDetailsPage() {
       />
 
       {error && (
-        <p className="rounded-lg bg-red-50 p-4 text-sm text-red-700">
+        <p
+          role="alert"
+          className="rounded-lg bg-red-50 p-4 text-sm text-red-700"
+        >
           {error}
         </p>
       )}
@@ -167,13 +301,14 @@ export default function AdminPropertyDetailsPage() {
             <h2 className="text-xl font-bold text-text">
               {data.basicDetails.title}
             </h2>
+
             <p className="mt-1 text-sm text-text-secondary">
               {data.location.city}, {data.location.state}
             </p>
           </div>
 
           <span className="rounded-full bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-800">
-            {data.status.replaceAll("_", " ")}
+            {(revision?.status ?? data.status).replaceAll("_", " ")}
           </span>
         </div>
 
@@ -182,6 +317,7 @@ export default function AdminPropertyDetailsPage() {
             <p className="text-xs font-semibold uppercase text-text-secondary">
               Property type
             </p>
+
             <p className="mt-1 text-sm text-text">
               {data.basicDetails.propertyType}
             </p>
@@ -191,6 +327,7 @@ export default function AdminPropertyDetailsPage() {
             <p className="text-xs font-semibold uppercase text-text-secondary">
               Host ID
             </p>
+
             <p className="mt-1 break-all text-sm text-text">
               {data.hostId}
             </p>
@@ -200,6 +337,7 @@ export default function AdminPropertyDetailsPage() {
             <p className="text-xs font-semibold uppercase text-text-secondary">
               Guest capacity
             </p>
+
             <p className="mt-1 text-sm text-text">
               {data.basicDetails.guestCapacity}
             </p>
@@ -209,8 +347,10 @@ export default function AdminPropertyDetailsPage() {
             <p className="text-xs font-semibold uppercase text-text-secondary">
               Bedrooms / Beds / Bathrooms
             </p>
+
             <p className="mt-1 text-sm text-text">
-              {data.basicDetails.bedrooms} / {data.basicDetails.beds} / {data.basicDetails.bathrooms}
+              {data.basicDetails.bedrooms} / {data.basicDetails.beds} /{" "}
+              {data.basicDetails.bathrooms}
             </p>
           </div>
 
@@ -218,6 +358,7 @@ export default function AdminPropertyDetailsPage() {
             <p className="text-xs font-semibold uppercase text-text-secondary">
               Price per night
             </p>
+
             <p className="mt-1 text-sm text-text">
               {data.pricing.currency}{" "}
               {data.pricing.pricePerNight.toLocaleString("en-IN")}
@@ -228,6 +369,7 @@ export default function AdminPropertyDetailsPage() {
             <p className="text-xs font-semibold uppercase text-text-secondary">
               Cleaning fee
             </p>
+
             <p className="mt-1 text-sm text-text">
               {data.pricing.currency}{" "}
               {data.pricing.cleaningFee.toLocaleString("en-IN")}
@@ -236,23 +378,35 @@ export default function AdminPropertyDetailsPage() {
         </div>
       </Card>
 
+      {revision && <RevisionChanges live={live} proposed={revision.details} />}
+
       <Card>
         <h3 className="font-bold text-text">Description</h3>
+
         <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-text-secondary">
           {data.basicDetails.description}
         </p>
 
         <div className="mt-6 border-t border-border pt-5">
-          <h3 className="font-bold text-text">Full address</h3>
-          <p className="mt-2 text-sm leading-6 text-text-secondary">
-            {data.location.addressLine}, {data.location.city},{" "}
-            {data.location.state}, {data.location.postalCode},{" "}
-            {data.location.countryCode}
-          </p>
+          {revision ? (
+            <div className="grid gap-5 lg:grid-cols-2">
+              <ReviewLocation label="Current published location" location={live.location} />
+              <ReviewLocation label="Proposed location" location={revision.details.location} />
+            </div>
+          ) : (
+            <>
+              <h3 className="font-bold text-text">Full address</h3>
+              <p className="mt-2 text-sm text-text-secondary">
+                {data.location.addressLine}, {data.location.city}, {data.location.state},{" "}
+                {data.location.postalCode}, {data.location.countryCode}
+              </p>
+            </>
+          )}
         </div>
 
         <div className="mt-6 border-t border-border pt-5">
           <h3 className="font-bold text-text">Amenities</h3>
+
           <div className="mt-3 flex flex-wrap gap-2">
             {data.amenities.length ? (
               data.amenities.map((amenity) => (
@@ -287,7 +441,7 @@ export default function AdminPropertyDetailsPage() {
         </div>
       </Card>
 
-      {data.status === "PENDING_REVIEW" ? (
+      {(revision?.status ?? data.status) === "PENDING_REVIEW" ? (
         <Card>
           <h3 className="font-bold text-text">
             Admin decision
@@ -306,23 +460,25 @@ export default function AdminPropertyDetailsPage() {
             onChange={(event) => setNote(event.target.value)}
             rows={4}
             placeholder="Explain what needs to be corrected. Required for requesting changes or rejection."
-            className="mt-2 w-full rounded-xl border border-border bg-surface p-3 text-sm text-text outline-none focus:border-primary"
+            className="mt-2 w-full rounded-xl border border-border bg-surface p-3 text-sm text-text outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
           />
 
           <div className="mt-5 flex flex-wrap gap-3">
             <Button
               disabled={submitting}
-              isLoading={submitting}
-              onClick={() => void handleReview("approve")}
+              isLoading={
+                submitting && confirmationAction === "approve"
+              }
+              onClick={() => openConfirmation("approve")}
             >
               <CheckCircle2 size={17} />
-              Approve property
+              {revision ? "Approve changes" : "Approve property"}
             </Button>
 
             <Button
               variant="outline"
               disabled={submitting}
-              onClick={() => void handleReview("request-changes")}
+              onClick={() => openConfirmation("request-changes")}
             >
               <MessageSquare size={17} />
               Request changes
@@ -331,25 +487,102 @@ export default function AdminPropertyDetailsPage() {
             <Button
               variant="outline"
               disabled={submitting}
-              onClick={() => void handleReview("reject")}
+              onClick={() => openConfirmation("reject")}
             >
               <XCircle size={17} />
-              Reject property
+              {revision ? "Reject changes" : "Reject property"}
             </Button>
           </div>
         </Card>
       ) : (
         <Card>
           <h3 className="font-bold text-text">Review information</h3>
+
           <p className="mt-2 text-sm text-text-secondary">
-            This property has already been reviewed.
+            {revision ? "The revision is awaiting changes from the host." : "This property has already been reviewed."}
           </p>
-          {data.review?.reviewNote && (
+
+          {(data.revisionReview?.reviewNote ?? data.review?.reviewNote) && (
             <p className="mt-3 rounded-lg bg-background p-3 text-sm text-text">
-              {data.review.reviewNote}
+              {data.revisionReview?.reviewNote ?? data.review?.reviewNote}
             </p>
           )}
         </Card>
+      )}
+
+      {/* Custom review confirmation modal */}
+      {confirmationAction && activeConfirmation && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              !submitting
+            ) {
+              setConfirmationAction(null);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="property-confirmation-title"
+            aria-describedby="property-confirmation-description"
+            className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-2xl"
+          >
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+              {activeConfirmation.icon}
+            </div>
+
+            <h2
+              id="property-confirmation-title"
+              className="text-lg font-bold text-text"
+            >
+              {activeConfirmation.title}
+            </h2>
+
+            <p
+              id="property-confirmation-description"
+              className="mt-2 text-sm leading-6 text-text-secondary"
+            >
+              {activeConfirmation.description}
+            </p>
+
+            {confirmationAction !== "approve" && (
+              <div className="mt-4 rounded-xl bg-background p-3">
+                <p className="mb-1 text-xs font-semibold uppercase text-text-secondary">
+                  Review note
+                </p>
+
+                <p className="whitespace-pre-wrap text-sm text-text">
+                  {note.trim()}
+                </p>
+              </div>
+            )}
+
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={submitting}
+                onClick={() => setConfirmationAction(null)}
+              >
+                Cancel
+              </Button>
+
+              <Button
+                type="button"
+                variant={activeConfirmation.confirmVariant}
+                isLoading={submitting}
+                disabled={submitting}
+                onClick={() => void handleReview(confirmationAction)}
+              >
+                {activeConfirmation.icon}
+                {activeConfirmation.confirmLabel}
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

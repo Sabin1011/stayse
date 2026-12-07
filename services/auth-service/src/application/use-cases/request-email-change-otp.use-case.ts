@@ -7,7 +7,9 @@ import type { EmailSender } from "../interfaces/email/email-sender.interface.js"
 
 import { VerificationChallenge } from "../../domain/entities/verification-challenge.entity.js";
 import { EmailAddress } from "../../domain/value-objects/email-address.vo.js";
+
 import { AppError } from "../errors/app-error.js";
+import type { ExternalIdentityRepository } from "../interfaces/repositories/external-identity-repository.interface.js";
 
 export interface RequestEmailChangeOtpInput {
   userId: string;
@@ -23,9 +25,24 @@ export class RequestEmailChangeOtp {
     private readonly otpGenerator: OtpGenerator,
     private readonly otpHasher: OtpHasher,
     private readonly emailSender: EmailSender,
+    private readonly externalIdentityRepository: ExternalIdentityRepository,
   ) {}
 
   async execute(input: RequestEmailChangeOtpInput): Promise<void> {
+
+    const googleIdentity =
+      await this.externalIdentityRepository.findByUserId(
+        input.userId,
+        "GOOGLE",
+      );
+
+    if (googleIdentity) {
+      throw new AppError(
+        "Email address cannot be changed for Google-linked accounts",
+        "GOOGLE_EMAIL_CHANGE_NOT_ALLOWED",
+      );
+    }
+
     const user = await this.userRepository.findById(input.userId);
 
     if (!user) {

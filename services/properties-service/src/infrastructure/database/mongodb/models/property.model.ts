@@ -1,6 +1,7 @@
 
 import { Schema, model } from "mongoose";
 
+import type { PropertyRevision } from "../../../../domain/entities/property.entity.js";
 import { PropertyStatus } from "../../../../domain/enums/property-status.enum.js";
 
 
@@ -38,6 +39,11 @@ interface PropertyDocument {
       coordinates: [number, number];
     } | undefined;
   };
+
+  pendingLocationChange?: {
+    id: string;
+    location: PropertyDocument["location"];
+  } | null;
 
   amenities: string[];
 
@@ -82,6 +88,10 @@ interface PropertyDocument {
     reviewedAt: Date;
     reviewNote: string | null;
   } | null | undefined;
+
+  locationReview?: PropertyDocument["review"];
+  revision?: PropertyRevision | null;
+  revisionReview?: PropertyDocument["review"];
 
   status: PropertyStatus;
 
@@ -200,6 +210,14 @@ const locationSchema = new Schema(
   { _id: false },
 );
 
+const pendingLocationChangeSchema = new Schema(
+  {
+    id: { type: String, required: true },
+    location: { type: locationSchema, required: true },
+  },
+  { _id: false },
+);
+
 const pricingSchema = new Schema(
   {
     pricePerNight: {
@@ -300,6 +318,32 @@ const accessibilitySchema = new Schema(
   { _id: false },
 );
 
+const revisionDetailsSchema = new Schema(
+  {
+    basicDetails: { type: basicDetailsSchema, required: true },
+    location: { type: locationSchema, required: true },
+    amenities: { type: [String], default: [] },
+    features: featuresSchema,
+    connectivity: connectivitySchema,
+    accessibility: accessibilitySchema,
+    pricing: { type: pricingSchema, required: true },
+  },
+  { _id: false },
+);
+
+const propertyRevisionSchema = new Schema(
+  {
+    id: { type: String, required: true },
+    status: {
+      type: String,
+      enum: [PropertyStatus.PENDING_REVIEW, PropertyStatus.CHANGES_REQUESTED],
+      required: true,
+    },
+    details: { type: revisionDetailsSchema, required: true },
+  },
+  { _id: false },
+);
+
 const propertySchema = new Schema(
   {
     hostId: {
@@ -316,6 +360,10 @@ const propertySchema = new Schema(
     location: {
       type: locationSchema,
       required: true,
+    },
+
+    pendingLocationChange: {
+      type: pendingLocationChangeSchema,
     },
 
     amenities: {
@@ -336,6 +384,13 @@ const propertySchema = new Schema(
         type: propertyReviewSchema,
         default: null,
     },
+
+    locationReview: {
+      type: propertyReviewSchema,
+    },
+
+    revision: { type: propertyRevisionSchema },
+    revisionReview: { type: propertyReviewSchema },
 
     status: {
       type: String,

@@ -2,24 +2,51 @@ import axiosInstance from "./axiosInstance";
 
 import type {
   CreatePropertyResponse,
-  GetMyPropertiesResponse,
+  GetMyPropertiesPageResponse,
   GetPropertyResponse,
   PropertyImageResponse,
+  PropertyLocationResult,
   PropertyRequest,
+  PropertyStatus,
   PublicPropertyFilters,
   GetPublishedPropertiesResponse,
   GetPublishedPropertyResponse,
 } from "../../features/host/types/property.types";
 
-export const getMyProperties =
-  async (): Promise<GetMyPropertiesResponse> => {
-    const response =
-      await axiosInstance.get<GetMyPropertiesResponse>(
-        "/properties/me",
-      );
+export interface DestinationSuggestion {
+  id: string;
+  name: string;
+  label: string;
+  bounds?: string;
+  countryCode?: string;
+}
 
-    return response.data;
-  };
+export async function searchDestinations(query: string, signal: AbortSignal) {
+  const response = await axiosInstance.get<{ results: DestinationSuggestion[] }>(
+    "/properties/public/destinations",
+    { params: { q: query }, signal },
+  );
+  return response.data.results;
+}
+
+export const searchPropertyLocations = async (query: string) => {
+  const response = await axiosInstance.get<{ results: PropertyLocationResult[] }>(
+    "/properties/location-search",
+    { params: { q: query } },
+  );
+  return response.data.results;
+};
+
+export async function getMyProperties(
+  params: { page: number; limit: number; status?: PropertyStatus },
+  signal?: AbortSignal,
+): Promise<GetMyPropertiesPageResponse> {
+  const response = await axiosInstance.get<GetMyPropertiesPageResponse>(
+    "/properties/me",
+    { params, signal },
+  );
+  return response.data;
+}
 
 export const getMyPropertyById =
   async (propertyId: string): Promise<GetPropertyResponse> => {
@@ -45,11 +72,12 @@ export const createProperty =
 export const updateProperty = async (
   propertyId: string,
   data: PropertyRequest,
+  expectedUpdatedAt?: string,
 ): Promise<CreatePropertyResponse> => {
   const response =
     await axiosInstance.patch<CreatePropertyResponse>(
       `/properties/${propertyId}`,
-      data,
+      { ...data, expectedUpdatedAt },
     );
 
   return response.data;
@@ -136,10 +164,12 @@ export const searchPublishedProperties = async (
 // Get one published property by ID.
 export const getPublishedPropertyById = async (
   propertyId: string,
+  signal?: AbortSignal,
 ): Promise<GetPublishedPropertyResponse> => {
   const response =
     await axiosInstance.get<GetPublishedPropertyResponse>(
       `/properties/public/${propertyId}`,
+      { signal },
     );
 
   return response.data;

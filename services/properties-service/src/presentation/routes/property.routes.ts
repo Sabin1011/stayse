@@ -13,6 +13,7 @@ import { validateRequest } from "../middleware/validate-request.middleware.js";
 import { createPropertySchema, updatePropertySchema } from "../validators/property.validator.js";
 
 import { uploadPropertyImage } from "../middleware/upload-property-image.middleware.js";
+import { searchPropertyLocations } from "../controllers/property-location-search.controller.js";
 
 const router = Router();
 
@@ -34,6 +35,8 @@ router.get(
   "/me",
   propertyController.getMine,
 );
+
+router.get("/location-search", searchPropertyLocations);
 
 // Retrieve individual property.
 router.get(

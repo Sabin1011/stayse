@@ -20,6 +20,8 @@ import {
   verifyEmailChangeOtp,
 } from "../../../services/api/authApi";
 
+import { Navigate } from "react-router-dom";
+
 type Step = "request" | "verify";
 
 export default function ChangeEmailPage() {
@@ -196,8 +198,12 @@ export default function ChangeEmailPage() {
     setSuccess("");
   };
 
+  if (user?.isGoogleLinked) {
+    return <Navigate to="/account/profile" replace />;
+  }
+
   return (
-    <main className="min-h-screen bg-background px-4 py-10 sm:px-6 lg:py-14">
+    <main className="min-h-screen bg-background page-wash px-4 py-10 sm:px-6 lg:py-14">
       <div className="mx-auto max-w-2xl">
         <Link
           to="/account/profile"

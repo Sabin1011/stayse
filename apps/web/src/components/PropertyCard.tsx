@@ -12,9 +12,11 @@ import type { PropertyRecord } from "../features/host/types/property.types";
 
 interface PropertyCardProps {
   property: PropertyRecord;
+  variant?: "default" | "listing";
 }
 
-export default function PropertyCard({ property }: PropertyCardProps) {
+export default function PropertyCard({ property, variant = "default" }: PropertyCardProps) {
+  const listing = variant === "listing";
   const [saved, setSaved] = useState(false);
 
   const data = property.props;
@@ -29,14 +31,16 @@ export default function PropertyCard({ property }: PropertyCardProps) {
   const detailsUrl = `/stays/${data.id}`;
 
   return (
-    <article className="group relative overflow-hidden rounded-2xl border border-border/80 bg-surface shadow-[0_4px_24px_-12px_rgba(15,23,42,0.12)] transition duration-300 hover:-translate-y-1 hover:shadow-xl">
+    <article className={listing
+      ? "group relative min-w-0"
+      : "group relative overflow-hidden rounded-2xl border border-border/80 bg-surface shadow-[0_4px_24px_-12px_rgba(15,23,42,0.12)] transition duration-300 hover:-translate-y-1 hover:shadow-xl"}>
 
       <Link
         to={detailsUrl}
         className="block"
         aria-label={`View ${data.basicDetails.title}`}
       >
-        <div className="relative aspect-[1.12/1] overflow-hidden bg-slate-100">
+        <div className={`relative overflow-hidden bg-surface-secondary ${listing ? "aspect-[4/3] rounded-2xl" : "aspect-[1.12/1]"}`}>
           {image ? (
             <img
               src={image}
@@ -55,17 +59,17 @@ export default function PropertyCard({ property }: PropertyCardProps) {
           </span>
         </div>
 
-        <div className="p-5">
-          <h3 className="line-clamp-1 text-[14px] font-bold text-text group-hover:text-primary">
+        <div className={listing ? "pt-3" : "p-5"}>
+          <h3 className={`line-clamp-1 font-bold text-text group-hover:text-primary ${listing ? "text-base" : "text-sm"}`}>
             {data.basicDetails.title}
           </h3>
 
-          <p className="mt-2 flex items-center gap-1.5 text-sm text-text-secondary">
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-text-secondary">
             <MapPin size={15} />
             {location || "Location unavailable"}
           </p>
 
-          <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-text-secondary">
+          <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-text-secondary ${listing ? "mt-2" : "mt-4"}`}>
             <span className="flex items-center gap-1.5">
               <Users size={15} />
               {data.basicDetails.guestCapacity} guests
@@ -82,14 +86,12 @@ export default function PropertyCard({ property }: PropertyCardProps) {
             </span>
           </div>
 
-          <div className="my-4 border-t border-border/70" />
+          {!listing && <div className="my-4 border-t border-border/70" />}
 
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-text-secondary">
-              Price per night
-            </p>
+          <div className={listing ? "mt-2" : "flex items-center justify-between gap-3"}>
+            {!listing && <p className="text-xs text-text-secondary">Price per night</p>}
 
-            <p className="text-lg font-extrabold text-text">
+            <p className={listing ? "font-bold text-text" : "text-lg font-extrabold text-text"}>
               {new Intl.NumberFormat("en-IN", {
                 style: "currency",
                 currency,

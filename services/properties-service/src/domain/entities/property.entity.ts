@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { PropertyStatus } from "../enums/property-status.enum.js";
 import { PropertyError } from "../errors/property.error.js";
 
@@ -83,10 +85,7 @@ export interface PropertyReview {
   reviewNote: string | null;
 }
 
-export interface PropertyProps {
-  id: string | null;
-  hostId: string;
-
+export interface PropertyDetails {
   basicDetails: PropertyBasicDetails;
   location: PropertyLocation;
   amenities: string[];
@@ -94,9 +93,35 @@ export interface PropertyProps {
   connectivity?: PropertyConnectivity;
   accessibility?: PropertyAccessibility;
   pricing: PropertyPricing;
+}
+
+export interface PropertyRevision {
+  id: string;
+  status: PropertyStatus.PENDING_REVIEW | PropertyStatus.CHANGES_REQUESTED;
+  details: PropertyDetails;
+}
+
+function sameAddress(left: PropertyLocation, right: PropertyLocation): boolean {
+  return left.addressLine.trim() === right.addressLine.trim() &&
+    left.city.trim() === right.city.trim() &&
+    left.state.trim() === right.state.trim() &&
+    left.postalCode.trim() === right.postalCode.trim() &&
+    left.countryCode.toUpperCase() === right.countryCode.toUpperCase();
+}
+
+function locationPoint(location: PropertyLocation) {
+  return location.geo?.coordinates ??
+    (location.coordinates && [location.coordinates.longitude, location.coordinates.latitude]);
+}
+
+export interface PropertyProps extends PropertyDetails {
+  id: string | null;
+  hostId: string;
   images: PropertyImage[];
 
   review?: PropertyReview | null;
+  revision?: PropertyRevision | null;
+  revisionReview?: PropertyReview | null;
   status: PropertyStatus;
 
   createdAt: Date;
@@ -117,51 +142,47 @@ export class Property {
     }
   }
 
-updateDetails(input: {
-  basicDetails: PropertyBasicDetails;
-  location: PropertyLocation;
-  amenities: string[];
-  features?: PropertyFeatures;
-  connectivity?: PropertyConnectivity;
-  accessibility?: PropertyAccessibility;
-  pricing: PropertyPricing;
-}): void {
-  this.ensureEditable();
+  updateDetails(input: PropertyDetails): void {
+    this.ensureEditable();
+    Object.assign(this.props, this.mergeDetails(input, this.props));
+    this.props.updatedAt = new Date();
+  }
 
-  this.props.basicDetails = input.basicDetails;
-  this.props.location = input.location;
-  this.props.amenities = input.amenities;
+  submitRevision(input: PropertyDetails): void {
+    if (this.props.status !== PropertyStatus.PUBLISHED) {
+      throw new PropertyError("Only published properties can submit revisions");
+    }
+    if (this.props.revision?.status === PropertyStatus.PENDING_REVIEW) {
+      throw new PropertyError("This listing already has changes pending review");
+    }
 
-  // Preserve existing values when optional fields are omitted.
-  // Explicit empty arrays are accepted and can clear selections.
-  this.props.features =
-    input.features ??
-    this.props.features ?? {
-      propertyStyles: [],
-      suitableFor: [],
-      surroundings: [],
+    const previous = this.props.revision?.details ?? this.props;
+    const location = !locationPoint(input.location) && sameAddress(input.location, previous.location)
+      ? previous.location
+      : input.location;
+    const details = this.mergeDetails({ ...input, location }, previous);
+    this.validateSubmission(details);
+
+    this.props.revision = { id: randomUUID(), status: PropertyStatus.PENDING_REVIEW, details };
+    this.props.revisionReview = null;
+    this.props.updatedAt = new Date();
+  }
+
+  private mergeDetails(input: PropertyDetails, previous: PropertyDetails): PropertyDetails {
+    return {
+      basicDetails: input.basicDetails,
+      location: input.location,
+      amenities: input.amenities,
+      features: input.features ?? previous.features ?? {
+        propertyStyles: [],
+        suitableFor: [],
+        surroundings: [],
+      },
+      connectivity: { ...previous.connectivity, ...input.connectivity },
+      accessibility: { ...previous.accessibility, ...input.accessibility },
+      pricing: input.pricing,
     };
-
-  // Preserve existing connectivity settings.
-  // Explicit false values are retained.
-  this.props.connectivity = input.connectivity
-    ? {
-        ...this.props.connectivity,
-        ...input.connectivity,
-      }
-    : this.props.connectivity ?? {};
-
-  this.props.accessibility = input.accessibility
-    ? {
-        ...this.props.accessibility,
-        ...input.accessibility,
-      }
-    : this.props.accessibility ?? {};
-
-  this.props.pricing = input.pricing;
-
-  this.props.updatedAt = new Date();
-}
+  }
 
   addImage(image: PropertyImage): void {
     this.ensureEditable();
@@ -211,7 +232,12 @@ updateDetails(input: {
   submitForReview(): void {
     this.ensureEditable();
 
-    const { basicDetails, location, pricing, images } = this.props;
+    this.validateSubmission(this.props);
+    this.props.status = PropertyStatus.PENDING_REVIEW;
+    this.props.updatedAt = new Date();
+  }
+
+  private validateSubmission({ basicDetails, location, pricing }: PropertyDetails): void {
 
     if (
       !basicDetails.title.trim() ||
@@ -260,25 +286,31 @@ updateDetails(input: {
       );
     }
 
-    if (images.length === 0) {
+    if (this.props.images.length === 0) {
       throw new PropertyError(
         "Upload at least one property image before submission",
       );
     }
 
-    this.props.status = PropertyStatus.PENDING_REVIEW;
-    this.props.updatedAt = new Date();
   }
 
   reviewByAdmin(
     adminUserId: string,
     action: "APPROVE" | "REQUEST_CHANGES" | "REJECT",
     note?: string,
+    revisionId?: string,
   ): void {
-    if (this.props.status !== PropertyStatus.PENDING_REVIEW) {
-      throw new PropertyError(
-        "Only properties pending review can be reviewed",
-      );
+    const revision = this.props.revision;
+    if (revisionId && (
+      this.props.status !== PropertyStatus.PUBLISHED ||
+      revision?.status !== PropertyStatus.PENDING_REVIEW ||
+      revision.id !== revisionId
+    )) {
+      throw new PropertyError("The listing revision has changed. Reload the property before reviewing it.");
+    }
+
+    if (!revisionId && this.props.status !== PropertyStatus.PENDING_REVIEW) {
+      throw new PropertyError("Only properties pending review can be reviewed");
     }
 
     if (!adminUserId.trim()) {
@@ -294,23 +326,33 @@ updateDetails(input: {
       );
     }
 
-    switch (action) {
-      case "APPROVE":
-        this.props.status = PropertyStatus.PUBLISHED;
-        break;
-      case "REQUEST_CHANGES":
-        this.props.status = PropertyStatus.CHANGES_REQUESTED;
-        break;
-      case "REJECT":
-        this.props.status = PropertyStatus.REJECTED;
-        break;
+    if (revisionId && revision) {
+      if (action === "APPROVE") Object.assign(this.props, revision.details);
+      this.props.revision = action === "REQUEST_CHANGES"
+        ? { ...revision, status: PropertyStatus.CHANGES_REQUESTED }
+        : null;
+    } else {
+      switch (action) {
+        case "APPROVE":
+          this.props.status = PropertyStatus.PUBLISHED;
+          break;
+        case "REQUEST_CHANGES":
+          this.props.status = PropertyStatus.CHANGES_REQUESTED;
+          break;
+        case "REJECT":
+          this.props.status = PropertyStatus.REJECTED;
+          break;
+      }
     }
 
-    this.props.review = {
+    const review = {
       reviewedByUserId: adminUserId,
       reviewedAt: new Date(),
       reviewNote: note?.trim() || null,
     };
+
+    if (revisionId) this.props.revisionReview = review;
+    else this.props.review = review;
 
     this.props.updatedAt = new Date();
   }

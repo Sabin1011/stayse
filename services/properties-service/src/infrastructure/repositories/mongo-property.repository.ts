@@ -1,8 +1,9 @@
 
 import { Types } from "mongoose";
 
-import type { PropertyRepository } from "../../application/interfaces/property.repository.js";
+import type { HostPropertyPage, PropertyRepository, PublishedPropertyFilters } from "../../application/interfaces/property.repository.js";
 
+import { PropertyError } from "../../domain/errors/property.error.js";
 import { Property } from "../../domain/entities/property.entity.js";
 import { PropertyStatus } from "../../domain/enums/property-status.enum.js";
 
@@ -12,6 +13,31 @@ import {
   PropertyMapper,
   type PersistedProperty,
 } from "../mappers/property.mapper.js";
+
+const publicPropertyProjection = {
+  revision: 0,
+  revisionReview: 0,
+  pendingLocationChange: 0,
+  locationReview: 0,
+} as const;
+
+function adminStatusFilter(status: PropertyStatus) {
+  if (status === PropertyStatus.PENDING_REVIEW || status === PropertyStatus.CHANGES_REQUESTED) {
+    return {
+      $or: [
+        { status },
+        { status: PropertyStatus.PUBLISHED, "revision.status": status },
+        ...(status === PropertyStatus.PENDING_REVIEW
+          ? [{ status: PropertyStatus.PUBLISHED, "pendingLocationChange.id": { $exists: true } }]
+          : []),
+      ],
+    };
+  }
+
+  return status === PropertyStatus.PUBLISHED
+    ? { status, "revision.id": { $exists: false }, "pendingLocationChange.id": { $exists: false } }
+    : { status };
+}
 
 function normalizePropertyPersistenceData(
   data: ReturnType<typeof PropertyMapper.toPersistence>,
@@ -50,7 +76,7 @@ export class MongoPropertyRepository
       );
     }
 
-async update(property: Property): Promise<Property> {
+async update(property: Property, expectedUpdatedAt?: Date): Promise<Property> {
   const id = property.props.id;
 
   if (!id || !Types.ObjectId.isValid(id)) {
@@ -63,26 +89,28 @@ async update(property: Property): Promise<Property> {
 
   const updated = await PropertyModel.findOneAndUpdate(
     {
-    _id: new Types.ObjectId(id),
-    hostId: property.props.hostId,
-    status: {
-        $in: [
-        PropertyStatus.DRAFT,
-        PropertyStatus.CHANGES_REQUESTED,
-        ],
-    },
+      _id: new Types.ObjectId(id),
+      hostId: property.props.hostId,
+      ...(expectedUpdatedAt && { updatedAt: expectedUpdatedAt }),
+      status: property.props.status === PropertyStatus.PUBLISHED
+        ? PropertyStatus.PUBLISHED
+        : { $in: [PropertyStatus.DRAFT, PropertyStatus.CHANGES_REQUESTED] },
     },
     {
-      $set: normalizedData,
+      $set: {
+        ...normalizedData,
+        updatedAt: new Date(Math.max(Date.now(), (expectedUpdatedAt?.getTime() ?? 0) + 1)),
+      },
     },
     {
       new: true,
       runValidators: true,
+      timestamps: false,
     },
   ).exec();
 
   if (!updated) {
-    throw new Error("Property not found or cannot be modified");
+    throw new PropertyError("Property not found or cannot be modified. Reload the listing and try again.");
   }
 
   return PropertyMapper.toDomain(
@@ -154,6 +182,41 @@ async update(property: Property): Promise<Property> {
   }
 
 
+  async findHostPropertyPage({
+    hostId, status, page, limit,
+  }: {
+    hostId: string;
+    status?: PropertyStatus;
+    page: number;
+    limit: number;
+  }): Promise<HostPropertyPage> {
+    const groups = await PropertyModel.aggregate<{ _id: PropertyStatus; count: number }>([
+      { $match: { hostId } },
+      { $group: { _id: "$status", count: { $sum: 1 } } },
+    ]);
+    const all = groups.reduce((sum, group) => sum + group.count, 0);
+    const count = (value: PropertyStatus) => groups.find(({ _id }) => _id === value)?.count ?? 0;
+    const total = status ? count(status) : all;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const currentPage = Math.min(page, totalPages);
+    const documents = await PropertyModel.find({ hostId, ...(status && { status }) })
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((currentPage - 1) * limit)
+      .limit(limit)
+      .exec();
+
+    return {
+      properties: documents.map((document) =>
+        PropertyMapper.toDomain(document.toObject() as unknown as PersistedProperty),
+      ),
+      page: currentPage,
+      limit,
+      total,
+      totalPages,
+      counts: { all, drafts: count(PropertyStatus.DRAFT), published: count(PropertyStatus.PUBLISHED) },
+    };
+  }
+
     async delete(id: string, hostId: string): Promise<boolean> {
     if (!Types.ObjectId.isValid(id)) {
         return false;
@@ -182,7 +245,11 @@ async update(property: Property): Promise<Property> {
   );
 }
 
-async updateReview(property: Property): Promise<Property> {
+async updateReview(
+  property: Property,
+  revisionId?: string,
+  expectedUpdatedAt?: Date,
+): Promise<Property> {
   const id = property.props.id;
 
   if (!id || !Types.ObjectId.isValid(id)) {
@@ -192,24 +259,32 @@ async updateReview(property: Property): Promise<Property> {
   const updated = await PropertyModel.findOneAndUpdate(
     {
       _id: new Types.ObjectId(id),
-      status: PropertyStatus.PENDING_REVIEW,
+      ...(expectedUpdatedAt && { updatedAt: expectedUpdatedAt }),
+      ...(revisionId
+        ? {
+            status: PropertyStatus.PUBLISHED,
+            $or: [
+              { "revision.id": revisionId, "revision.status": PropertyStatus.PENDING_REVIEW },
+              { "pendingLocationChange.id": revisionId },
+            ],
+          }
+        : { status: PropertyStatus.PENDING_REVIEW }),
     },
     {
-    $set: {
-        status: property.props.status,
-        review: property.props.review ?? null,
-        updatedAt: property.props.updatedAt,
+      $set: {
+        updatedAt: new Date(Math.max(Date.now(), (expectedUpdatedAt?.getTime() ?? 0) + 1)),
+        ...(revisionId
+          ? normalizePropertyPersistenceData(PropertyMapper.toPersistence(property))
+          : { status: property.props.status, review: property.props.review ?? null }),
+      },
+      ...(revisionId && { $unset: { pendingLocationChange: "", locationReview: "" } }),
     },
-    },
-    {
-      new: true,
-      runValidators: true,
-    },
+    { new: true, runValidators: true, timestamps: false },
   ).exec();
 
   if (!updated) {
-    throw new Error(
-      "Property not found or is no longer pending review",
+    throw new PropertyError(
+      "Property is no longer pending review. Reload the listing and try again.",
     );
   }
 
@@ -222,6 +297,7 @@ async findPublished(): Promise<Property[]> {
   const documents = await PropertyModel.find({
     status: PropertyStatus.PUBLISHED,
   })
+    .select(publicPropertyProjection)
     .sort({ createdAt: -1 })
     .exec();
 
@@ -240,7 +316,7 @@ async findPublishedById(id: string): Promise<Property | null> {
   const document = await PropertyModel.findOne({
     _id: new Types.ObjectId(id),
     status: PropertyStatus.PUBLISHED,
-  }).exec();
+  }).select(publicPropertyProjection).exec();
 
   if (!document) {
     return null;
@@ -251,14 +327,7 @@ async findPublishedById(id: string): Promise<Property | null> {
   );
 }
 
-async searchPublished(filters: {
-  city?: string;
-  propertyType?: string;
-  minPrice?: number;
-  maxPrice?: number;
-  guests?: number;
-  amenities?: string[];
-}): Promise<Property[]> {
+async searchPublished(filters: PublishedPropertyFilters): Promise<Property[]> {
   const query: Record<string, unknown> = {
     status: PropertyStatus.PUBLISHED,
   };
@@ -303,7 +372,50 @@ async searchPublished(filters: {
     };
   }
 
+  const bounds = filters.bounds ?? filters.placeBounds;
+  const matches: Record<string, unknown>[] = [];
+  if (bounds) {
+    const { west, south, east, north } = bounds;
+    const latitudeRange = { $gte: south, $lte: north };
+    const longitudeFilter = (field: string) =>
+      west <= east
+        ? { [field]: { $gte: west, $lte: east } }
+        // The visible area crosses the antimeridian.
+        : { $or: [{ [field]: { $gte: west } }, { [field]: { $lte: east } }] };
+
+    matches.push(
+      {
+        "location.geo.coordinates.1": latitudeRange,
+        ...longitudeFilter("location.geo.coordinates.0"),
+      },
+      {
+        "location.geo": { $exists: false },
+        "location.coordinates.latitude": latitudeRange,
+        ...longitudeFilter("location.coordinates.longitude"),
+      },
+    );
+  }
+
+  if (!filters.bounds && filters.destination) {
+    const literal = filters.destination.replace(/[.*+?^{}$()|[\]\\]/g, "\\$&");
+    const pattern = { $regex: literal, $options: "i" };
+    matches.push({
+      ...(filters.placeBounds && {
+        "location.geo.coordinates.0": { $exists: false },
+        "location.coordinates.longitude": { $exists: false },
+      }),
+      $or: ["location.city", "location.state", "location.addressLine", "location.postalCode"]
+        .map((field) => ({ [field]: pattern })),
+    });
+  }
+
+  if (!filters.bounds && filters.countryCode) {
+    query["location.countryCode"] = filters.countryCode;
+  }
+  if (matches.length) query.$or = matches;
+
   const documents = await PropertyModel.find(query)
+    .select(publicPropertyProjection)
     .sort({ createdAt: -1 })
     .exec();
 
@@ -324,7 +436,7 @@ async findByStatusPaginated(
 }> {
   const skip = (page - 1) * limit;
 
-  const filter = { status };
+  const filter = adminStatusFilter(status);
 
   const [documents, total] = await Promise.all([
     PropertyModel.find(filter)
@@ -363,7 +475,7 @@ async findAdminPropertiesPaginated(
   ];
 
   const filter = status
-    ? { status }
+    ? adminStatusFilter(status)
     : { status: { $in: submittedStatuses } };
 
   const [documents, total] = await Promise.all([
@@ -413,7 +525,16 @@ async getAdminPropertyStatusCounts(): Promise<
     },
     {
       $group: {
-        _id: "$status",
+        _id: {
+          $cond: [
+            { $and: [
+              { $eq: ["$status", PropertyStatus.PUBLISHED] },
+              { $ne: [{ $ifNull: ["$revision.status", "$pendingLocationChange.id", null] }, null] },
+            ] },
+            { $ifNull: ["$revision.status", PropertyStatus.PENDING_REVIEW] },
+            "$status",
+          ],
+        },
         count: { $sum: 1 },
       },
     },

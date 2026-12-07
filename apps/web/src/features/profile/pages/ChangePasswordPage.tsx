@@ -133,7 +133,7 @@ export default function ChangePasswordPage() {
   );
 
   return (
-    <main className="min-h-screen bg-background px-4 py-10 sm:px-6 lg:py-14">
+    <main className="min-h-screen bg-background page-wash px-4 py-10 sm:px-6 lg:py-14">
       <div className="mx-auto max-w-2xl">
         <Link
           to="/account/profile"

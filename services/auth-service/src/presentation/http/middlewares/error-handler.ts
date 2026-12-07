@@ -13,25 +13,31 @@ export const errorHandler: ErrorRequestHandler = (
   // Handle application errors
   if (error instanceof AppError) {
     const conflictErrors = new Set([
-      "EMAIL_ALREADY_EXISTS",
-    ]);
+  "EMAIL_ALREADY_EXISTS",
+]);
 
-    const notFoundErrors = new Set([
-      "USER_NOT_FOUND",
-    ]);
+const notFoundErrors = new Set([
+  "USER_NOT_FOUND",
+]);
 
-    const tooManyRequestsErrors = new Set([
-      "OTP_RESEND_COOLDOWN",
-    ]);
+const tooManyRequestsErrors = new Set([
+  "OTP_RESEND_COOLDOWN",
+]);
 
-    const statusCode = conflictErrors.has(error.code)
-      ? 409
-      : notFoundErrors.has(error.code)
-        ? 404
-        : tooManyRequestsErrors.has(error.code)
-          ? 429
-          : 400;
+const forbiddenErrors = new Set([
+  "GOOGLE_EMAIL_CHANGE_NOT_ALLOWED",
+]);
 
+const statusCode = conflictErrors.has(error.code)
+  ? 409
+  : notFoundErrors.has(error.code)
+    ? 404
+    : tooManyRequestsErrors.has(error.code)
+      ? 429
+      : forbiddenErrors.has(error.code)
+        ? 403
+        : 400;
+        
     res.status(statusCode).json({
       error: {
         code: error.code,

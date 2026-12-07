@@ -9,6 +9,7 @@ export interface AuthUser {
   roles: string[];
   createdAt: string;
   profileImageUrl: string | null;
+  isGoogleLinked: boolean;
 }
 
 interface AuthState {

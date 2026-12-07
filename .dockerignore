@@ -9,3 +9,4 @@
 **/.git
 **/npm-debug.log
 **/.pnpm-store
+.nominatim

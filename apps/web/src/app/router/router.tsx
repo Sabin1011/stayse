@@ -22,6 +22,7 @@ import HostDashboardPage from "../../features/host/pages/HostDashboardPage";
 
 import AdminHostApplicationsPage from "../../features/admin/pages/AdminHostApplicationsPage";
 
+import AdminDashboardPage from "../../features/admin/pages/AdminDashboardPage";
 import AdminLayout from "../../features/admin/layout/AdminLayout";
 
 import AdminHostApplicationDetailsPage from "../../features/admin/pages/AdminHostApplicationDetailsPage";
@@ -38,6 +39,16 @@ import GuestRoute from "./GuestRoute";
 import ChangePasswordPage from "../../features/profile/pages/ChangePasswordPage";
 
 import ChangeEmailPage from "../../features/profile/pages/ChangeEmailPage";
+
+import BookingCheckoutPage from "../../features/booking/pages/BookingCheckoutPage";
+
+import MyTripsPage from "../../features/booking/pages/MyTripsPage";
+import TripDetailsPage from "../../features/booking/pages/TripDetailsPage";
+
+import SiteLayout from "../../components/layout/SiteLayout";
+
+import HostBookingsPage from "../../features/host/pages/HostBookingsPage";
+import HostBookingDetailsPage from "../../features/host/pages/HostBookingDetailsPage";
 
 export const router = createBrowserRouter([
   // Public routes
@@ -66,51 +77,31 @@ export const router = createBrowserRouter([
     element: <ProtectedRoute />,
     children: [
       {
-        path: "/account/profile",
-        element: <ProfilePage />,
-      },
-      {
-        path: "/account/profile/edit",
-        element: <EditProfilePage />,
-      },
-      {
-        path: "/account/change-password",
-        element: <ChangePasswordPage />,
-      },
-      {
-        path: "/account/profile/change-email",
-        element: <ChangeEmailPage />,
-      },
-
-      {
-        element: <RoleBasedRoute allowedRoles={["guest", "host"]} />,
+        element: <SiteLayout />,
         children: [
+          { path: "/account/profile", element: <ProfilePage /> },
+          { path: "/account/profile/edit", element: <EditProfilePage /> },
+          { path: "/account/change-password", element: <ChangePasswordPage /> },
+          { path: "/account/profile/change-email", element: <ChangeEmailPage /> },
           {
-            path: "/",
-            element: <HomePage />,
+            element: <RoleBasedRoute allowedRoles={["guest", "host"]} />,
+            children: [
+              { path: "/", element: <HomePage /> },
+              { path: "/search", element: <SearchResultsPage /> },
+              { path: "/stays/:propertyId", element: <StayDetailsPage /> },
+            ],
           },
           {
-            path: "/search",
-            element: <SearchResultsPage />,
-          },
-          {
-            path: "/stays/:propertyId",
-            element: <StayDetailsPage />,
+            element: <RoleBasedRoute allowedRoles={["guest"]} />,
+            children: [
+              { path: "/host-application", element: <HostApplicationPage /> },
+              { path: "/checkout", element: <BookingCheckoutPage /> },
+              { path: "/trips", element: <MyTripsPage /> },
+              { path: "/trips/:bookingId", element: <TripDetailsPage /> },
+            ],
           },
         ],
       },
-
-      // Guest host-application route
-      {
-        element: <RoleBasedRoute allowedRoles={["guest"]} />,
-        children: [
-          {
-            path: "/host-application",
-            element: <HostApplicationPage />,
-          },
-        ],
-      },
-
 
       // Host routes
       {
@@ -139,6 +130,14 @@ export const router = createBrowserRouter([
                 path: "/host/properties/:propertyId/edit",
                 element: <HostPropertyFormPage />,
               },
+              {
+                path: "/host/bookings",
+                element: <HostBookingsPage />,
+              },
+              {
+                path: "/host/bookings/:bookingId",
+                element: <HostBookingDetailsPage />,
+              },
             ],
           },
         ],
@@ -153,7 +152,7 @@ export const router = createBrowserRouter([
             children: [
               {
                 path: "/admin/dashboard",
-                element: <AdminHostApplicationsPage />,
+                element: <AdminDashboardPage />,
               },
               {
                 path: "/admin/host-applications",

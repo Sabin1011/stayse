@@ -69,7 +69,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <main className="min-h-screen bg-background px-4 py-10 sm:px-6 lg:py-14">
+    <main className="min-h-screen bg-background page-wash px-4 py-10 sm:px-6 lg:py-14">
       <div className="mx-auto max-w-4xl">
 
         {/* Page heading */}
@@ -92,12 +92,18 @@ export default function ProfilePage() {
             </p>
 
             <div className="flex flex-col gap-3 sm:flex-row">
+            {!user?.isGoogleLinked ? (
               <Button
                 variant="outline"
                 onClick={() => navigate("/account/profile/change-email")}
               >
                 Change email
               </Button>
+            ) : (
+              <p className="text-sm text-gray-500">
+                Your email is managed by Google and cannot be changed here.
+              </p>
+            )}
 
               <Button
                 variant="outline"

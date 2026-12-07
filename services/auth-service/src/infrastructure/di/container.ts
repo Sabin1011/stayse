@@ -69,6 +69,10 @@ import { VerifyEmailChangeOtpController } from "../../presentation/http/controll
 
 const userRepository = new PostgresUserRepository(postgresPool);
 
+const externalIdentityRepository =
+  new PostgresExternalIdentityRepository(postgresPool);
+
+
 const passwordResetGrantRepository =
   new PostgresPasswordResetGrantRepository(postgresPool);
 
@@ -120,6 +124,7 @@ export const resendEmailVerificationOtpController =
 
 const refreshSessionRepository = new PostgresRefreshSessionRepository(postgresPool);
 
+
 const emailChangeRepository = new PostgresEmailChangeRepository(
   postgresPool,
 );
@@ -131,6 +136,7 @@ export const requestEmailChangeOtp = new RequestEmailChangeOtp(
   otpGenerator,
   otpHasher,
   emailSender,
+  externalIdentityRepository,
 );
 
 export const verifyEmailChangeOtp = new VerifyEmailChangeOtp(
@@ -139,6 +145,7 @@ export const verifyEmailChangeOtp = new VerifyEmailChangeOtp(
   emailChangeRepository,
   refreshSessionRepository,
   otpHasher,
+  externalIdentityRepository,
 );
 
 export const requestEmailChangeOtpController =
@@ -162,8 +169,8 @@ export const authorizeRolesMiddleware = new AuthorizeRolesMiddleware(userReposit
 
 export const getCurrentUserUseCase = new GetCurrentUserUseCase(
   userRepository,
-)
-
+  externalIdentityRepository,
+);
 export const getCurrentUserController = new GetCurrentUserController(
   getCurrentUserUseCase,
 );
@@ -243,8 +250,6 @@ export const resetPasswordController =
 
 export const googleIdTokenVerifier = new GoogleIdTokenVerifierImpl();
 
-const externalIdentityRepository =
-  new PostgresExternalIdentityRepository(postgresPool);
 
 export const googleSignIn = new GoogleSignIn(
   googleIdTokenVerifier,

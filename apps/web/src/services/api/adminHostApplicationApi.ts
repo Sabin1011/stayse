@@ -72,8 +72,10 @@ export const getAdminHostApplications = async (
   page = 1,
   limit = 10,
   status?: HostApplicationStatus,
+  signal?: AbortSignal,
 ): Promise<AdminHostApplicationsResponse> => {
   const response = await axiosInstance.get(BASE_URL, {
+    signal,
     params: {
       page,
       limit,
