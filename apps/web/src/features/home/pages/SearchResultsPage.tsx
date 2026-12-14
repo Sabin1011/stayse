@@ -1,6 +1,5 @@
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import {
   ArrowUpDown,
   MapPin,
@@ -10,6 +9,8 @@ import {
 } from "lucide-react";
 
 import { useDesktopLayout } from "../../../hooks/useDesktopLayout";
+import { useListPagination } from "../../../hooks/useListPagination";
+import ListPagination from "../../../components/pagination/ListPagination";
 import PropertyCard from "../../../components/PropertyCard";
 import {
   searchPublishedProperties,
@@ -27,7 +28,8 @@ type SortOption = "recommended" | "price-low" | "price-high";
 const MIN_PRICE_RANGE_MAX = 10000;
 
 export default function SearchResultsPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const pagination = useListPagination();
+  const { params: searchParams, page, limit, update } = pagination;
   const bounds = searchParams.get("bounds");
   const isDesktop = useDesktopLayout();
   const [showMap, setShowMap] = useState(false);
@@ -154,6 +156,11 @@ export default function SearchResultsPage() {
     return result;
   }, [properties, maxPrice, selectedCategory, sortBy]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredProperties.length / limit));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * limit;
+  const visibleProperties = filteredProperties.slice(pageStart, pageStart + limit);
+
   const mapPins = useMemo(
     () => filteredProperties.flatMap(({ props }) => {
       const coordinates = getPropertyCoordinates(props.location);
@@ -168,15 +175,22 @@ export default function SearchResultsPage() {
   );
 
   const searchArea = (nextBounds: string) => {
-    const params = new URLSearchParams(searchParams);
-    params.set("bounds", nextBounds);
-    setSearchParams(params, { preventScrollReset: true });
+    update({ bounds: nextBounds, page: null }, { preventScrollReset: true });
   };
 
-  const clearFilters = () => {
+  const resetFilters = () => {
     setMaxPrice(null);
     setSelectedCategory("All");
     setSortBy("recommended");
+  };
+
+  const resetPage = () => {
+    if (page > 1) update({ page: null }, { preventScrollReset: true });
+  };
+
+  const clearFilters = () => {
+    resetFilters();
+    resetPage();
   };
 
   const priceRangeMax = Math.max(
@@ -211,6 +225,7 @@ export default function SearchResultsPage() {
           onChange={(event) => {
             const value = Number(event.target.value);
             setMaxPrice(value === priceRangeMax ? null : value);
+            resetPage();
           }}
           className="w-full accent-primary"
         />
@@ -234,7 +249,10 @@ export default function SearchResultsPage() {
                 type="radio"
                 name="category"
                 checked={selectedCategory === category}
-                onChange={() => setSelectedCategory(category)}
+                onChange={() => {
+                  setSelectedCategory(category);
+                  resetPage();
+                }}
                 className="h-4 w-4 accent-primary"
               />
 
@@ -250,7 +268,7 @@ export default function SearchResultsPage() {
     <main className="min-h-screen bg-background page-wash pb-16">
       <div className="relative isolate mx-auto max-w-[110rem] px-4 py-7 sm:px-6 lg:px-8 2xl:px-12">
         {/* Editable search panel */}
-        <SearchEditPanel onClear={clearFilters} />
+        <SearchEditPanel onClear={resetFilters} />
 
         {/* Results heading and sorting */}
         <section className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
@@ -287,9 +305,10 @@ export default function SearchResultsPage() {
 
               <select
                 value={sortBy}
-                onChange={(event) =>
-                  setSortBy(event.target.value as SortOption)
-                }
+                onChange={(event) => {
+                  setSortBy(event.target.value as SortOption);
+                  resetPage();
+                }}
                 className="bg-transparent text-sm font-semibold text-slate-800 outline-none dark:text-white"
               >
                 <option value="recommended">Recommended</option>
@@ -331,7 +350,7 @@ export default function SearchResultsPage() {
               </div>
             ) : filteredProperties.length > 0 ? (
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 2xl:grid-cols-3">
-                {filteredProperties.map((property) => (
+                {visibleProperties.map((property) => (
                   <PropertyCard
                     key={property.props.id}
                     property={property}
@@ -360,6 +379,19 @@ export default function SearchResultsPage() {
                 </button>
               </div>
             )}
+            {!isLoading && !error && filteredProperties.length > 0 && (
+              <div className="mt-6">
+                <ListPagination
+                  page={currentPage}
+                  limit={limit}
+                  total={filteredProperties.length}
+                  totalPages={totalPages}
+                  pageSizes={pagination.pageSizes}
+                  onPageChange={pagination.setPage}
+                  onLimitChange={pagination.setLimit}
+                />
+              </div>
+            )}
           </section>
 
           {(isDesktop || showMap) && (
@@ -380,11 +412,7 @@ export default function SearchResultsPage() {
                 <button
                   type="button"
                   className="mt-2 text-sm font-semibold text-primary"
-                  onClick={() => {
-                    const params = new URLSearchParams(searchParams);
-                    params.delete("bounds");
-                    setSearchParams(params, { preventScrollReset: true });
-                  }}
+                  onClick={() => update({ bounds: null, page: null }, { preventScrollReset: true })}
                 >
                   Clear map area
                 </button>

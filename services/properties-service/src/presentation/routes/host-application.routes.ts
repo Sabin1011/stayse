@@ -22,7 +22,7 @@ router.get(
   getMyHostApplicationController.getMine,
 );
 
-router.put(
+router.patch(
   "/me",
   authenticateMiddleware.handle,
   validateRequest(submitHostApplicationSchema),

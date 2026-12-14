@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 
@@ -34,8 +36,8 @@ export class PropertyInventoryController {
           hostId: authenticatedRequest.auth.userId,
         });
 
-      res.status(201).json({
-        message: "Property inventory created successfully",
+      res.status(HttpStatus.CREATED).json({
+        message: HttpMessages.PROPERTY_INVENTORY_CREATED_SUCCESSFULLY,
         inventory,
       });
     } catch (error) {
@@ -57,7 +59,7 @@ export class PropertyInventoryController {
     const bookingOptions =
       await this.getPropertyBookingOptionsUseCase.execute(propertyId);
 
-    res.status(200).json({ bookingOptions });
+    res.status(HttpStatus.OK).json({ bookingOptions });
   } catch (error) {
     next(error);
   }

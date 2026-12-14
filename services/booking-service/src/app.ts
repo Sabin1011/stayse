@@ -1,3 +1,5 @@
+import { HttpMessages } from "./shared/http-messages.constants.js";
+import { HttpStatus } from "./shared/http-status.enum.js";
 import express from "express";
 
 import { postgresPool } from "./infrastructure/database/postgres/pool.js";
@@ -13,7 +15,7 @@ const app = express();
 app.use(express.json());
 
 app.get("/health", (_req, res) => {
-  res.status(200).json({
+  res.status(HttpStatus.OK).json({
     status: "ok",
     service: "stayse-booking-service",
   });
@@ -23,7 +25,7 @@ app.get("/health/ready", async (_req, res) => {
   try {
     await postgresPool.query("SELECT 1");
 
-    res.status(200).json({
+    res.status(HttpStatus.OK).json({
       status: "ready",
       service: "stayse-booking-service",
       database: "connected",
@@ -31,7 +33,7 @@ app.get("/health/ready", async (_req, res) => {
   } catch (error) {
     console.error("Booking Service readiness check failed:", error);
 
-    res.status(503).json({
+    res.status(HttpStatus.SERVICE_UNAVAILABLE).json({
       status: "not_ready",
       service: "stayse-booking-service",
       database: "disconnected",
@@ -49,54 +51,54 @@ app.use(
     _next: express.NextFunction,
   ) => {
     if (error instanceof ZodError) {
-      res.status(400).json({
-        message: "Request validation failed",
+      res.status(HttpStatus.BAD_REQUEST).json({
+        message: HttpMessages.REQUEST_VALIDATION_FAILED,
         errors: error.issues,
       });
       return;
     }
 
     if (error instanceof BookingError) {
-      const statusByCode: Record<string, number> = {
+      const statusByCode: Record<string, HttpStatus> = {
         // 400 – Invalid request or input
-        INVALID_PROPERTY_ID: 400,
-        INVALID_CURRENCY: 400,
-        INVALID_CLEANING_FEE: 400,
-        INVALID_PROPERTY_PRICE: 400,
-        UNEXPECTED_PROPERTY_PRICE: 400,
-        INVALID_PROPERTY_PRICING: 400,
-        INVALID_DATES: 400,
-        INVALID_QUANTITY: 400,
-        INVALID_BOOKING_QUANTITY: 400,
-        INVALID_ROOM_TYPE: 400,
-        ROOM_TYPE_REQUIRED: 400,
-        HOST_AUTHENTICATION_REQUIRED: 401,
-        GUEST_CAPACITY_EXCEEDED: 400,
-        INSUFFICIENT_INVENTORY: 400,
-        INVALID_INVENTORY_MODE: 400,
-        INVALID_AMOUNT: 400,
+        INVALID_PROPERTY_ID: HttpStatus.BAD_REQUEST,
+        INVALID_CURRENCY: HttpStatus.BAD_REQUEST,
+        INVALID_CLEANING_FEE: HttpStatus.BAD_REQUEST,
+        INVALID_PROPERTY_PRICE: HttpStatus.BAD_REQUEST,
+        UNEXPECTED_PROPERTY_PRICE: HttpStatus.BAD_REQUEST,
+        INVALID_PROPERTY_PRICING: HttpStatus.BAD_REQUEST,
+        INVALID_DATES: HttpStatus.BAD_REQUEST,
+        INVALID_QUANTITY: HttpStatus.BAD_REQUEST,
+        INVALID_BOOKING_QUANTITY: HttpStatus.BAD_REQUEST,
+        INVALID_ROOM_TYPE: HttpStatus.BAD_REQUEST,
+        ROOM_TYPE_REQUIRED: HttpStatus.BAD_REQUEST,
+        HOST_AUTHENTICATION_REQUIRED: HttpStatus.UNAUTHORIZED,
+        GUEST_CAPACITY_EXCEEDED: HttpStatus.BAD_REQUEST,
+        INSUFFICIENT_INVENTORY: HttpStatus.BAD_REQUEST,
+        INVALID_INVENTORY_MODE: HttpStatus.BAD_REQUEST,
+        INVALID_AMOUNT: HttpStatus.BAD_REQUEST,
 
         // 403 – Authenticated user doesn't own the property
-        PROPERTY_NOT_OWNED: 403,
+        PROPERTY_NOT_OWNED: HttpStatus.FORBIDDEN,
 
         // 404 – Resource not found or unavailable
-        PROPERTY_NOT_BOOKABLE: 404,
-        INVENTORY_NOT_FOUND: 404,
-        INVENTORY_INACTIVE: 404,
-        ROOM_TYPE_NOT_FOUND: 404,
-        BOOKING_NOT_FOUND: 404,
+        PROPERTY_NOT_BOOKABLE: HttpStatus.NOT_FOUND,
+        INVENTORY_NOT_FOUND: HttpStatus.NOT_FOUND,
+        INVENTORY_INACTIVE: HttpStatus.NOT_FOUND,
+        ROOM_TYPE_NOT_FOUND: HttpStatus.NOT_FOUND,
+        BOOKING_NOT_FOUND: HttpStatus.NOT_FOUND,
 
         // 409 – Duplicate inventory
-        INVENTORY_ALREADY_EXISTS: 409,
+        INVENTORY_ALREADY_EXISTS: HttpStatus.CONFLICT,
 
         // 502/503 – External service errors
-        PROPERTY_SERVICE_UNAVAILABLE: 503,
-        PROPERTY_SERVICE_ERROR: 502,
-        INVALID_PROPERTY_RESPONSE: 502,
+        PROPERTY_SERVICE_UNAVAILABLE: HttpStatus.SERVICE_UNAVAILABLE,
+        PROPERTY_SERVICE_ERROR: HttpStatus.BAD_GATEWAY,
+        INVALID_PROPERTY_RESPONSE: HttpStatus.BAD_GATEWAY,
 
       };
 
-      const status = statusByCode[error.code] ?? 500;
+      const status = statusByCode[error.code] ?? HttpStatus.INTERNAL_SERVER_ERROR;
 
       res.status(status).json({
         message: error.message,
@@ -106,40 +108,40 @@ app.use(
     }
 
     if (error instanceof PaymentError) {
-      const statusByCode: Record<string, number> = {
-        BOOKING_NOT_FOUND: 404,
-        BOOKING_NOT_OWNED: 403,
+      const statusByCode: Record<string, HttpStatus> = {
+        BOOKING_NOT_FOUND: HttpStatus.NOT_FOUND,
+        BOOKING_NOT_OWNED: HttpStatus.FORBIDDEN,
 
-        BOOKING_NOT_PENDING: 409,
-        BOOKING_HOLD_EXPIRED: 409,
-        IDEMPOTENCY_KEY_CONFLICT: 409,
-        PAYMENT_ORDER_PROCESSING: 409,
-        PAYMENT_ATTEMPT_FAILED: 409,
+        BOOKING_NOT_PENDING: HttpStatus.CONFLICT,
+        BOOKING_HOLD_EXPIRED: HttpStatus.CONFLICT,
+        IDEMPOTENCY_KEY_CONFLICT: HttpStatus.CONFLICT,
+        PAYMENT_ORDER_PROCESSING: HttpStatus.CONFLICT,
+        PAYMENT_ATTEMPT_FAILED: HttpStatus.CONFLICT,
 
-        INVALID_PAYMENT_AMOUNT: 400,
-        INVALID_PAYMENT_CURRENCY: 400,
-        INVALID_IDEMPOTENCY_KEY: 400,
-        UNSUPPORTED_PAYMENT_PROVIDER: 400,
-        UNSUPPORTED_PAYMENT_CURRENCY: 400,
+        INVALID_PAYMENT_AMOUNT: HttpStatus.BAD_REQUEST,
+        INVALID_PAYMENT_CURRENCY: HttpStatus.BAD_REQUEST,
+        INVALID_IDEMPOTENCY_KEY: HttpStatus.BAD_REQUEST,
+        UNSUPPORTED_PAYMENT_PROVIDER: HttpStatus.BAD_REQUEST,
+        UNSUPPORTED_PAYMENT_CURRENCY: HttpStatus.BAD_REQUEST,
 
-        RAZORPAY_ORDER_CREATION_FAILED: 502,
-        PAYMENT_ORDER_UPDATE_FAILED: 500,
+        RAZORPAY_ORDER_CREATION_FAILED: HttpStatus.BAD_GATEWAY,
+        PAYMENT_ORDER_UPDATE_FAILED: HttpStatus.INTERNAL_SERVER_ERROR,
 
-        PAYMENT_NOT_FOUND: 404,
-        PAYMENT_BOOKING_MISMATCH: 409,
+        PAYMENT_NOT_FOUND: HttpStatus.NOT_FOUND,
+        PAYMENT_BOOKING_MISMATCH: HttpStatus.CONFLICT,
 
-        INVALID_PAYMENT_SIGNATURE: 400,
-        RAZORPAY_PAYMENT_MISMATCH: 400,
+        INVALID_PAYMENT_SIGNATURE: HttpStatus.BAD_REQUEST,
+        RAZORPAY_PAYMENT_MISMATCH: HttpStatus.BAD_REQUEST,
 
-        PAYMENT_NOT_CAPTURED: 409,
-        PAYMENT_NOT_PENDING: 409,
-        PAYMENT_ALREADY_SETTLED: 409,
+        PAYMENT_NOT_CAPTURED: HttpStatus.CONFLICT,
+        PAYMENT_NOT_PENDING: HttpStatus.CONFLICT,
+        PAYMENT_ALREADY_SETTLED: HttpStatus.CONFLICT,
 
-        RAZORPAY_PAYMENT_LOOKUP_FAILED: 502,
-        INVALID_RAZORPAY_PAYMENT_AMOUNT: 502,
+        RAZORPAY_PAYMENT_LOOKUP_FAILED: HttpStatus.BAD_GATEWAY,
+        INVALID_RAZORPAY_PAYMENT_AMOUNT: HttpStatus.BAD_GATEWAY,
       };
 
-      res.status(statusByCode[error.code] ?? 500).json({
+      res.status(statusByCode[error.code] ?? HttpStatus.INTERNAL_SERVER_ERROR).json({
         message: error.message,
         code: error.code,
       });
@@ -149,8 +151,8 @@ app.use(
 
     console.error("Unhandled Booking Service error:", error);
 
-    res.status(500).json({
-      message: "Internal server error",
+    res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
+      message: HttpMessages.INTERNAL_SERVER_ERROR,
     });
   },
 );

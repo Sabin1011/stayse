@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 
 import type { AuthenticatedRequest } from "../types/authenticated-request.js";
@@ -28,8 +30,8 @@ export class AdminHostApplicationController {
         typeof limitValue !== "string" ||
         (statusValue !== undefined && typeof statusValue !== "string")
       ) {
-        res.status(400).json({
-          message: "Invalid query parameters",
+        res.status(HttpStatus.BAD_REQUEST).json({
+          message: HttpMessages.INVALID_QUERY_PARAMETERS,
         });
         return;
       }
@@ -44,8 +46,8 @@ export class AdminHostApplicationController {
         limit < 1 ||
         limit > 100
       ) {
-        res.status(400).json({
-          message: "Page must be a positive integer and limit must be between 1 and 100",
+        res.status(HttpStatus.BAD_REQUEST).json({
+          message: HttpMessages.INVALID_HOST_APPLICATION_PAGINATION,
         });
         return;
       }
@@ -54,8 +56,8 @@ export class AdminHostApplicationController {
 
       if (statusValue !== undefined) {
         if (!validStatuses.includes(statusValue as HostApplicationStatus)) {
-          res.status(400).json({
-            message: "Invalid application status",
+          res.status(HttpStatus.BAD_REQUEST).json({
+            message: HttpMessages.INVALID_APPLICATION_STATUS,
             allowedStatuses: validStatuses,
           });
           return;
@@ -70,8 +72,8 @@ export class AdminHostApplicationController {
         ...(status !== undefined && { status }),
       });
 
-      res.status(200).json({
-        message: "Host applications retrieved successfully",
+      res.status(HttpStatus.OK).json({
+        message: HttpMessages.HOST_APPLICATIONS_RETRIEVED_SUCCESSFULLY,
         data: result.applications,
         pagination: result.pagination,
       });

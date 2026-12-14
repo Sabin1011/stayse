@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ArrowUpRight, Building2, MapPin, RefreshCw } from "lucide-react";
+import { ArrowUpRight, Building2, CircleCheck, CircleX, Clock3, MapPin, RefreshCw } from "lucide-react";
 
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
+import Card from "../../../components/ui/Card";
 import PageHeader from "../../../components/ui/PageHeader";
 import ListPagination from "../../../components/pagination/ListPagination";
 import { useListPagination } from "../../../hooks/useListPagination";
@@ -62,89 +63,98 @@ export default function AdminPropertiesPage() {
   }, [data, page, update]);
 
   return (
-    <div>
+    <div className="space-y-7">
       <PageHeader
         title="Property reviews"
         description="Review new listings and revisions to published properties."
-        action={<Button variant="outline" onClick={refresh} disabled={!current}><RefreshCw size={16} /> Refresh</Button>}
+        action={<Button variant="outline" onClick={refresh} disabled={!current}><RefreshCw size={16} className={!current ? "animate-spin" : undefined} /> Refresh</Button>}
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[
-          { label: "Total submissions", value: counts?.total },
-          { label: "Pending review", value: counts?.pending },
-          { label: "Approved", value: counts?.approved },
-          { label: "Rejected", value: counts?.rejected },
-        ].map(({ label, value }) => (
-          <div key={label} className="rounded-xl border border-border bg-surface px-4 py-4 sm:px-5">
-            <p className="text-sm font-medium text-text-secondary">{label}</p>
-            <p className="mt-1 text-2xl font-bold text-text">{value ?? "—"}</p>
-          </div>
+          { label: "Total submissions", value: counts?.total, icon: Building2, color: "bg-primary/10 text-primary" },
+          { label: "Pending review", value: counts?.pending, icon: Clock3, color: "bg-warning/10 text-warning" },
+          { label: "Approved", value: counts?.approved, icon: CircleCheck, color: "bg-success/10 text-success" },
+          { label: "Rejected", value: counts?.rejected, icon: CircleX, color: "bg-error/10 text-error" },
+        ].map(({ label, value, icon: Icon, color }) => (
+          <Card key={label} className="flex items-center justify-between gap-2 !p-3 sm:!p-5">
+            <div>
+              <p className="text-sm text-text-secondary">{label}</p>
+              <p className="mt-2 text-2xl font-bold tabular-nums text-text">{value ?? "—"}</p>
+            </div>
+            <span className={`hidden shrink-0 rounded-xl p-3 sm:block ${color}`}>
+              <Icon size={21} aria-hidden="true" />
+            </span>
+          </Card>
         ))}
       </div>
 
-      <section className="overflow-hidden rounded-2xl border border-border bg-surface">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
-          <h2 className="font-bold text-text">Property queue</h2>
-          <label className="flex items-center gap-2 text-sm text-text-secondary">
-            Status
-            <select
-              value={status}
-              onChange={(event) => update({
-                status: event.target.value === "PENDING_REVIEW" ? null : event.target.value,
-                page: null,
-              }, { preventScrollReset: true })}
-              className="rounded-lg border border-border bg-surface px-3 py-2 text-text"
-            >
-              {filters.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>
+      <Card>
+        <div role="group" aria-label="Filter by property status" className="flex flex-wrap gap-2">
+          {filters.map(({ value, label }) => (
+            <Button
+              key={value}
+              type="button"
+              size="sm"
+              variant={(status ?? "") === value ? "primary" : "outline"}
+              aria-pressed={(status ?? "") === value}
+              onClick={() => update({ status: value === "PENDING_REVIEW" ? null : value, page: null }, { preventScrollReset: true })}
+           >
+              {label}
+            </Button>
+          ))}
         </div>
+      </Card>
 
+      <section aria-label="Property queue">
         {!current ? (
-          <p role="status" className="px-5 py-10 text-sm text-text-secondary">Loading properties…</p>
+          <p role="status" className="rounded-2xl border border-border bg-surface px-5 py-10 text-center text-sm text-text-secondary">Loading properties…</p>
         ) : current.error ? (
-          <div className="space-y-4 p-5">
+          <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
             <p role="alert" className="text-sm text-error">Unable to load properties.</p>
             <Button variant="outline" onClick={refresh}>Try again</Button>
           </div>
         ) : !data?.properties.length ? (
-          <p className="px-5 py-10 text-center text-sm text-text-secondary">No properties match this status.</p>
+          <p className="rounded-2xl border border-border bg-surface px-5 py-10 text-center text-sm text-text-secondary">No properties match this status.</p>
         ) : (
-          <ul className="divide-y divide-border">
+          <ul className="space-y-4">
             {data.properties.map(({ props: property }) => {
               if (!property.id) return null;
               const entry = statuses[property.revision?.status ?? property.status];
               const listing = property.revision?.details ?? property;
               return (
-                <li key={property.id} className="flex flex-wrap items-center gap-3 px-4 py-4 sm:gap-5 sm:px-5">
-                  <div className="grid size-18 shrink-0 place-items-center overflow-hidden rounded-xl bg-surface-secondary text-text-secondary">
-                    {property.images[0]?.imageUrl
-                      ? <img src={property.images[0].imageUrl} loading="lazy" alt="" className="size-full object-cover" />
-                      : <Building2 size={22} />}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="break-words font-bold text-text">{listing.basicDetails.title}</h3>
-                    <p className="mt-1 flex items-center gap-1 text-sm text-text-secondary">
-                      <MapPin size={14} className="shrink-0" /> {listing.location.city}, {listing.location.state}
-                    </p>
-                    <p className="mt-1 break-all text-xs text-text-secondary">
-                      {property.revision && "Listing revision · "}Host {property.hostId} · {listing.basicDetails.propertyType.replaceAll("_", " ")}
-                    </p>
-                  </div>
-                  <div className="ml-auto flex flex-wrap items-center gap-3">
-                    <span className="text-sm font-semibold text-text">
-                      {new Intl.NumberFormat("en-IN", { style: "currency", currency: listing.pricing.currency }).format(listing.pricing.pricePerNight)}
-                      <span className="ml-1 font-normal text-text-secondary">/ night</span>
-                    </span>
-                    <Badge variant={entry.variant}>{entry.label}</Badge>
-                    <Link
-                      to={`/admin/properties/${property.id}${search}`}
-                      className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold text-text hover:border-primary hover:text-primary"
-                    >
-                      Review <ArrowUpRight size={15} />
-                    </Link>
-                  </div>
+                <li key={property.id}>
+                  <Card className="flex flex-col gap-4 md:flex-row md:items-center">
+                    <div className="flex min-w-0 flex-1 items-start gap-4">
+                      <div className="grid h-20 w-24 shrink-0 place-items-center overflow-hidden rounded-xl bg-surface-secondary text-text-secondary sm:h-24 sm:w-32">
+                        {property.images[0]?.imageUrl
+                          ? <img src={property.images[0].imageUrl} loading="lazy" alt="" className="size-full object-cover" />
+                          : <Building2 size={22} />}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="break-words font-bold text-text">{listing.basicDetails.title}</h3>
+                        <p className="mt-1 flex items-center gap-1 text-sm text-text-secondary">
+                          <MapPin size={14} className="shrink-0" /> {listing.location.city}, {listing.location.state}
+                        </p>
+                        <p className="mt-1 break-all text-xs text-text-secondary">
+                          {property.revision && "Listing revision · "}Host {property.hostId} · {listing.basicDetails.propertyType.replaceAll("_", " ")}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4 md:justify-end md:border-0 md:pt-0">
+                      <span className="text-sm font-semibold text-text">
+                        {new Intl.NumberFormat("en-IN", { style: "currency", currency: listing.pricing.currency }).format(listing.pricing.pricePerNight)}
+                        <span className="ml-1 font-normal text-text-secondary">/ night</span>
+                      </span>
+                      <Badge variant={entry.variant}>{entry.label}</Badge>
+                      <Link
+                        to={`/admin/properties/${property.id}${search}`}
+                        className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold text-text hover:border-primary hover:text-primary"
+                      >
+                        Review <ArrowUpRight size={15} />
+                      </Link>
+                    </div>
+                  </Card>
                 </li>
               );
             })}

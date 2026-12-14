@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 import type { UpdateUserProfileUseCase } from "../../../application/use-cases/update-user-profile.use-case.js";
 
@@ -24,8 +26,8 @@ export class UpdateUserProfileController {
         fullName,
       });
 
-      res.status(200).json({
-        message: "Profile updated successfully",
+      res.status(HttpStatus.OK).json({
+        message: HttpMessages.PROFILE_UPDATED_SUCCESSFULLY,
         user,
       });
     } catch (error) {

@@ -1,4 +1,5 @@
 
+import { HttpMessages } from "../../shared/http-messages.constants.js";
 import multer from "multer";
 
 export const uploadPropertyImage = multer({
@@ -18,7 +19,7 @@ export const uploadPropertyImage = multer({
 
     if (!allowedTypes.includes(file.mimetype)) {
       callback(
-        new Error("Only JPEG, PNG and WebP images are allowed"),
+        new Error(HttpMessages.UNSUPPORTED_IMAGE_FORMAT),
       );
       return;
     }

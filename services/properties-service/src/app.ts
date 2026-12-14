@@ -1,8 +1,10 @@
+import { HttpStatus } from "./shared/http-status.enum.js";
 import express from "express";
 
 import hostApplicationRoutes from "./presentation/routes/host-application.routes.js";
 
 import adminHostApplicationRoutes from "./presentation/routes/admin-host-application.routes.js";
+import adminDashboardRoutes from "./presentation/routes/admin-dashboard.routes.js";
 
 import { errorHandler } from "./presentation/middleware/error-handler.middleware.js";
 
@@ -17,7 +19,7 @@ const app = express();
 app.use(express.json());
 
 app.get("/health", (_req, res) => {
-  res.status(200).json({
+  res.status(HttpStatus.OK).json({
     service: "properties-service",
     status: "healthy",
   });
@@ -28,6 +30,7 @@ app.use("/host-applications", hostApplicationRoutes);
 
 // Admin host application routes
 app.use("/admin/host-applications", adminHostApplicationRoutes);
+app.use("/admin/dashboard", adminDashboardRoutes);
 
 app.use("/properties/public", publicPropertyRoutes);
 

@@ -1,4 +1,6 @@
 
+import { HttpMessages } from "../../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../../shared/http-status.enum.js";
 import type { ErrorRequestHandler } from "express";
 import multer from "multer";
 
@@ -29,14 +31,14 @@ const forbiddenErrors = new Set([
 ]);
 
 const statusCode = conflictErrors.has(error.code)
-  ? 409
+  ? HttpStatus.CONFLICT
   : notFoundErrors.has(error.code)
-    ? 404
+    ? HttpStatus.NOT_FOUND
     : tooManyRequestsErrors.has(error.code)
-      ? 429
+      ? HttpStatus.TOO_MANY_REQUESTS
       : forbiddenErrors.has(error.code)
-        ? 403
-        : 400;
+        ? HttpStatus.FORBIDDEN
+        : HttpStatus.BAD_REQUEST;
         
     res.status(statusCode).json({
       error: {
@@ -50,16 +52,16 @@ const statusCode = conflictErrors.has(error.code)
   // Handle Multer upload errors
   if (error instanceof multer.MulterError) {
     if (error.code === "LIMIT_FILE_SIZE") {
-      res.status(413).json({
+      res.status(HttpStatus.PAYLOAD_TOO_LARGE).json({
         error: {
           code: "FILE_TOO_LARGE",
-          message: "Image must not exceed 5 MB",
+          message: HttpMessages.IMAGE_MUST_NOT_EXCEED_5_MB,
         },
       });
       return;
     }
 
-    res.status(400).json({
+    res.status(HttpStatus.BAD_REQUEST).json({
       error: {
         code: "INVALID_FILE_UPLOAD",
         message: error.message,
@@ -73,7 +75,7 @@ const statusCode = conflictErrors.has(error.code)
     error instanceof Error &&
     error.message === "Only JPEG, PNG and WebP images are allowed"
   ) {
-    res.status(400).json({
+    res.status(HttpStatus.BAD_REQUEST).json({
       error: {
         code: "INVALID_FILE_TYPE",
         message: error.message,
@@ -85,10 +87,10 @@ const statusCode = conflictErrors.has(error.code)
   // Handle unexpected errors
   console.error("Unexpected request error:", error);
 
-  res.status(500).json({
+  res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
     error: {
       code: "INTERNAL_SERVER_ERROR",
-      message: "An unexpected error occurred",
+      message: HttpMessages.AN_UNEXPECTED_ERROR_OCCURRED,
     },
   });
 };

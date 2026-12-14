@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../shared/http-status.enum.js";
 import type { Request, Response } from "express";
 import { z } from "zod";
 
@@ -61,7 +63,7 @@ function toSuggestion(feature: z.infer<typeof featureSchema>): DestinationSugges
 export async function searchDestinations(req: Request, res: Response): Promise<void> {
   const query = z.string().trim().min(3).max(200).safeParse(req.query.q);
   if (!query.success) {
-    res.status(400).json({ message: "Enter a destination between 3 and 200 characters." });
+    res.status(HttpStatus.BAD_REQUEST).json({ message: HttpMessages.INVALID_DESTINATION_QUERY });
     return;
   }
 
@@ -77,7 +79,7 @@ export async function searchDestinations(req: Request, res: Response): Promise<v
   const usingDemo = endpoint === demoEndpoint;
   if (activeRequests >= 4 || (usingDemo && Date.now() < nextDemoRequest)) {
     res.setHeader("Retry-After", "1");
-    res.status(429).json({ message: "Destination search is busy. Try again shortly." });
+    res.status(HttpStatus.TOO_MANY_REQUESTS).json({ message: HttpMessages.DESTINATION_SEARCH_BUSY });
     return;
   }
 
@@ -119,7 +121,7 @@ export async function searchDestinations(req: Request, res: Response): Promise<v
     res.json({ results });
   } catch {
     if (!controller.signal.aborted) {
-      res.status(502).json({ message: "Destination suggestions could not be loaded." });
+      res.status(HttpStatus.BAD_GATEWAY).json({ message: HttpMessages.DESTINATION_SEARCH_FAILED });
     }
   } finally {
     res.off("close", cancel);

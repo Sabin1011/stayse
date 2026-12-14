@@ -1,4 +1,6 @@
 
+import { HttpMessages } from "../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../shared/http-status.enum.js";
 import multer from "multer";
 import type { RequestHandler } from "express";
 
@@ -19,7 +21,7 @@ const upload = multer({
 
     if (!allowedTypes.includes(file.mimetype)) {
       callback(
-        new Error("Only PDF, JPEG and PNG files are allowed"),
+        new Error(HttpMessages.UNSUPPORTED_DOCUMENT_FORMAT),
       );
       return;
     }
@@ -38,9 +40,9 @@ export const uploadHostDocument: RequestHandler = (
       const message =
         error instanceof Error
           ? error.message
-          : "File upload failed";
+          : HttpMessages.FILE_UPLOAD_FAILED;
 
-      res.status(400).json({
+      res.status(HttpStatus.BAD_REQUEST).json({
         success: false,
         message,
       });

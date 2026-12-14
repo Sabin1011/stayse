@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 
 import type { RequestEmailChangeOtp } from "../../../application/use-cases/request-email-change-otp.use-case.js";
@@ -17,8 +19,8 @@ export class RequestEmailChangeOtpController {
     const validation = requestEmailChangeOtpSchema.safeParse(req.body);
 
     if (!validation.success) {
-      res.status(400).json({
-        message: "Validation failed",
+      res.status(HttpStatus.BAD_REQUEST).json({
+        message: HttpMessages.VALIDATION_FAILED,
         errors: validation.error.issues.map((issue) => ({
           field: issue.path.join("."),
           message: issue.message,
@@ -39,9 +41,8 @@ export class RequestEmailChangeOtpController {
         newEmail: validation.data.newEmail,
       });
 
-      res.status(200).json({
-        message:
-          "A verification code has been sent to your new email address.",
+      res.status(HttpStatus.OK).json({
+        message: HttpMessages.EMAIL_CHANGE_CODE_SENT,
       });
     } catch (error) {
       next(error);

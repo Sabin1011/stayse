@@ -104,6 +104,7 @@ export default function SearchEditPanel({ onClear }: { onClear: () => void }) {
     }
 
     const updatedParams = new URLSearchParams(searchParams);
+    updatedParams.delete("page");
 
     setDestinationSearchParams(updatedParams, destination.trim(), selectedDestination);
     for (const [key, value] of Object.entries({

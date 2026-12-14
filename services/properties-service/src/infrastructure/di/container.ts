@@ -1,5 +1,6 @@
 
 import { MongoHostApplicationRepository } from "../repositories/mongo-host-application.repository.js";
+import { GetAdminDashboardUseCase } from "../../application/use-cases/admin/get-admin-dashboard.use-case.js";
 
 import { SubmitHostApplicationUseCase } from "../../application/use-cases/submit-host-application.use-case.js";
 
@@ -246,6 +247,11 @@ export const authorizeAdminMiddleware =
 // --------------------------------------------------
 
 const propertyRepository = new MongoPropertyRepository();
+
+export const getAdminDashboardUseCase = new GetAdminDashboardUseCase(
+  hostApplicationRepository,
+  propertyRepository,
+);
 
 const propertyImageStorage = new CloudinaryImageStorage();
 

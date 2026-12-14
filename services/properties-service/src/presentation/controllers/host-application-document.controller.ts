@@ -1,4 +1,6 @@
 
+import { HttpMessages } from "../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../shared/http-status.enum.js";
 import type { Request, Response } from "express";
 
 import type { AuthenticatedRequest } from "../types/authenticated-request.js";
@@ -24,9 +26,9 @@ export class HostApplicationDocumentController {
       const file = req.file;
 
       if (!file) {
-        res.status(400).json({
+        res.status(HttpStatus.BAD_REQUEST).json({
           success: false,
-          message: "A document file is required",
+          message: HttpMessages.A_DOCUMENT_FILE_IS_REQUIRED,
         });
 
         return;
@@ -39,9 +41,9 @@ export class HostApplicationDocumentController {
         buffer: file.buffer,
       });
 
-      res.status(201).json({
+      res.status(HttpStatus.CREATED).json({
         success: true,
-        message: "Document uploaded successfully",
+        message: HttpMessages.DOCUMENT_UPLOADED_SUCCESSFULLY,
         data: {
           documentType: document.documentType,
           protectedStorageRef: document.reference,
@@ -49,12 +51,12 @@ export class HostApplicationDocumentController {
         },
       });
     } catch (error) {
-      res.status(400).json({
+      res.status(HttpStatus.BAD_REQUEST).json({
         success: false,
         message:
           error instanceof Error
             ? error.message
-            : "Document upload failed",
+            : HttpMessages.DOCUMENT_UPLOAD_FAILED,
       });
     }
   };
@@ -75,9 +77,9 @@ export class HostApplicationDocumentController {
       );
 
       if (!result) {
-        res.status(404).json({
+        res.status(HttpStatus.NOT_FOUND).json({
           success: false,
-          message: "Document not found",
+          message: HttpMessages.DOCUMENT_NOT_FOUND,
         });
 
         return;
@@ -104,9 +106,9 @@ export class HostApplicationDocumentController {
 
       res.send(result.buffer);
     } catch {
-      res.status(500).json({
+      res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
         success: false,
-        message: "Unable to retrieve document",
+        message: HttpMessages.UNABLE_TO_RETRIEVE_DOCUMENT,
       });
     }
   };

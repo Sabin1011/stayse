@@ -1,3 +1,4 @@
+import { HttpStatus } from "../../shared/http-status.enum.js";
 import type {
   PropertyBookingGateway,
   BookableProperty,
@@ -64,7 +65,7 @@ export class HttpPropertyBookingGateway implements PropertyBookingGateway {
       );
     }
 
-    if (response.status === 404) {
+    if (response.status === HttpStatus.NOT_FOUND) {
       return null;
     }
 

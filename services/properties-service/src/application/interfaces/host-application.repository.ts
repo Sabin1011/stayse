@@ -14,6 +14,8 @@ export interface HostApplicationRepository {
 
   findByHostId(hostId: string): Promise<HostApplication[]>;
 
+  getStatusCounts(): Promise<Record<HostApplicationStatus, number>>;
+
   findPaginated(
     page: number,
     limit: number,

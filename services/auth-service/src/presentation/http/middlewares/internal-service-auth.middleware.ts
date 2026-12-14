@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../../shared/http-status.enum.js";
 import type {
   Request,
   Response,
@@ -18,8 +20,8 @@ export function internalServiceAuth(
     !expectedSecret ||
     typeof receivedSecret !== "string"
   ) {
-    res.status(401).json({
-      message: "Unauthorized internal service request",
+    res.status(HttpStatus.UNAUTHORIZED).json({
+      message: HttpMessages.UNAUTHORIZED_INTERNAL_SERVICE_REQUEST,
     });
     return;
   }
@@ -31,8 +33,8 @@ export function internalServiceAuth(
     expected.length !== received.length ||
     !crypto.timingSafeEqual(expected, received)
   ) {
-    res.status(401).json({
-      message: "Unauthorized internal service request",
+    res.status(HttpStatus.UNAUTHORIZED).json({
+      message: HttpMessages.UNAUTHORIZED_INTERNAL_SERVICE_REQUEST,
     });
     return;
   }
