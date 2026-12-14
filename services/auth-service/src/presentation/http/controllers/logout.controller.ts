@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 import type { LogoutUser } from "../../../application/use-cases/logout-user.use-case.js";
 
@@ -21,8 +23,8 @@ export class LogoutController {
 
       res.clearCookie(REFRESH_COOKIE_NAME, refreshCookieClearOptions);
 
-      res.status(200).json({
-        message: "Logout successful",
+      res.status(HttpStatus.OK).json({
+        message: HttpMessages.LOGOUT_SUCCESSFUL,
       });
     } catch (error) {
       next(error);

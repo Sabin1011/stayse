@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 
@@ -50,8 +52,8 @@ export class BookingController {
         : {}),
     });
 
-      res.status(201).json({
-        message: "Booking hold created successfully",
+      res.status(HttpStatus.CREATED).json({
+        message: HttpMessages.BOOKING_HOLD_CREATED_SUCCESSFULLY,
         booking,
       });
     } catch (error) {
@@ -78,7 +80,7 @@ export class BookingController {
             : {}),
         });
 
-        res.status(200).json({
+        res.status(HttpStatus.OK).json({
         availability: result,
         });
     } catch (error) {

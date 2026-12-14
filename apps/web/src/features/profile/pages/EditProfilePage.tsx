@@ -281,20 +281,23 @@ export default function EditProfilePage() {
                     className="w-full cursor-not-allowed rounded-xl border border-border bg-surface-secondary px-4 py-3 text-sm text-text-secondary"
                   />
 
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={isSaving}
-                    onClick={() => navigate("/account/profile/change-email")}
-                  >
-                    Change email
-                  </Button>
+                  {!user.isGoogleLinked && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isSaving}
+                      onClick={() => navigate("/account/profile/change-email")}
+                    >
+                      Change email
+                    </Button>
+                  )}
                 </div>
               </FormField>
 
               <p className="text-xs text-text-secondary">
-                To protect your account, your new email address must be verified
-                before it replaces your current email address.
+                {user.isGoogleLinked
+                  ? "Your email is managed by Google and cannot be changed here."
+                  : "To protect your account, your new email address must be verified before it replaces your current email address."}
               </p>
             </section>
 

@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../shared/http-status.enum.js";
 import type { Request, Response } from "express";
 import { z } from "zod";
 
@@ -12,13 +14,13 @@ const searchResultsSchema = z.array(z.object({
 export async function searchPropertyLocations(req: Request, res: Response) {
   const query = z.string().trim().min(3).max(200).safeParse(req.query.q);
   if (!query.success) {
-    res.status(400).json({ message: "Enter a place or address between 3 and 200 characters." });
+    res.status(HttpStatus.BAD_REQUEST).json({ message: HttpMessages.INVALID_ADDRESS_QUERY });
     return;
   }
 
   const endpoint = process.env.PROPERTY_GEOCODER_SEARCH_URL;
   if (!endpoint) {
-    res.status(503).json({ message: "Address search is unavailable. You can still enter the address and place a pin on the map." });
+    res.status(HttpStatus.SERVICE_UNAVAILABLE).json({ message: HttpMessages.ADDRESS_SEARCH_UNAVAILABLE });
     return;
   }
 
@@ -49,6 +51,6 @@ export async function searchPropertyLocations(req: Request, res: Response) {
       })),
     });
   } catch {
-    res.status(502).json({ message: "Address search failed. Try again or enter the address manually." });
+    res.status(HttpStatus.BAD_GATEWAY).json({ message: HttpMessages.ADDRESS_SEARCH_FAILED });
   }
 }

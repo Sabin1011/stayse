@@ -1,4 +1,6 @@
 
+import { HttpMessages } from "../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 
 import type { AuthenticatedRequest } from "../types/authenticated-request.js";
@@ -22,8 +24,8 @@ export class PropertyImageController {
       const { userId } = (req as AuthenticatedRequest).auth;
 
       if (!req.file) {
-        res.status(400).json({
-          message: "Property image is required",
+        res.status(HttpStatus.BAD_REQUEST).json({
+          message: HttpMessages.PROPERTY_IMAGE_IS_REQUIRED,
         });
         return;
       }
@@ -35,14 +37,14 @@ export class PropertyImageController {
       });
 
       if (!property) {
-        res.status(404).json({
-          message: "Property not found",
+        res.status(HttpStatus.NOT_FOUND).json({
+          message: HttpMessages.PROPERTY_NOT_FOUND,
         });
         return;
       }
 
-      res.status(201).json({
-        message: "Property image uploaded successfully",
+      res.status(HttpStatus.CREATED).json({
+        message: HttpMessages.PROPERTY_IMAGE_UPLOADED_SUCCESSFULLY,
         images: property.props.images,
       });
     } catch (error) {
@@ -65,14 +67,14 @@ export class PropertyImageController {
       });
 
       if (!removed) {
-        res.status(404).json({
-          message: "Property or image not found",
+        res.status(HttpStatus.NOT_FOUND).json({
+          message: HttpMessages.PROPERTY_OR_IMAGE_NOT_FOUND,
         });
         return;
       }
 
-      res.status(200).json({
-        message: "Property image removed successfully",
+      res.status(HttpStatus.OK).json({
+        message: HttpMessages.PROPERTY_IMAGE_REMOVED_SUCCESSFULLY,
       });
     } catch (error) {
       next(error);

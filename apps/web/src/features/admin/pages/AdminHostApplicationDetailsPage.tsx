@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
@@ -11,6 +10,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 
+import PageHeader from "../../../components/ui/PageHeader";
 import {
   getAdminHostApplicationById,
   reviewAdminHostApplication,
@@ -260,32 +260,25 @@ export default function AdminHostApplicationDetailsPage() {
   const address = applicant.residentialAddress;
 
   return (
-    <div className="space-y-6">
-      {/* Back navigation */}
-      <Link
-        to={queuePath}
-        className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
-      >
-        <ArrowLeft size={17} />
-        Back to applications
-      </Link>
+    <div className="space-y-7">
+      <PageHeader
+        title={applicant.legalName}
+        description="Host application review"
+        action={
+          <Link
+            to={queuePath}
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-5 py-3 text-sm font-semibold text-text shadow-sm transition hover:border-primary/40 hover:bg-surface-secondary"
+          >
+            <ArrowLeft size={16} />
+            Back to applications
+          </Link>
+        }
+      />
 
-      {/* Application header */}
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold text-primary">
-            HOST APPLICATION
-          </p>
-
-          <h1 className="mt-1 text-2xl font-extrabold text-text">
-            {applicant.legalName}
-          </h1>
-
-          <p className="mt-2 break-all text-xs text-text-secondary">
-            Application ID: {application.id}
-          </p>
-        </div>
-
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-5 py-4 sm:px-7">
+        <p className="min-w-0 break-all text-sm text-text-secondary">
+          Application ID: {application.id}
+        </p>
         <span
           className={`rounded-full px-3 py-1.5 text-xs font-bold ${
             statusStyles[application.status] ??
@@ -294,7 +287,7 @@ export default function AdminHostApplicationDetailsPage() {
         >
           {application.status.replaceAll("_", " ")}
         </span>
-      </header>
+      </div>
 
       {/* Error and success messages */}
       {error && (

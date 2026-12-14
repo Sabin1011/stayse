@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 import type { AccessTokenVerifier } from "../../../application/interfaces/security/access-token-verifier.interface.js";
 
@@ -20,8 +22,8 @@ export class AuthenticateMiddleware {
       const authorizationHeader = req.headers.authorization;
 
       if (!authorizationHeader?.startsWith("Bearer ")) {
-        res.status(401).json({
-          message: "Authentication token is required",
+        res.status(HttpStatus.UNAUTHORIZED).json({
+          message: HttpMessages.AUTHENTICATION_TOKEN_IS_REQUIRED,
         });
         return;
       }
@@ -29,8 +31,8 @@ export class AuthenticateMiddleware {
       const token = authorizationHeader.substring(7).trim();
 
       if (!token) {
-        res.status(401).json({
-          message: "Authentication token is required",
+        res.status(HttpStatus.UNAUTHORIZED).json({
+          message: HttpMessages.AUTHENTICATION_TOKEN_IS_REQUIRED,
         });
         return;
       }
@@ -41,8 +43,8 @@ export class AuthenticateMiddleware {
 
       next();
     } catch {
-      res.status(401).json({
-        message: "Invalid or expired access token",
+      res.status(HttpStatus.UNAUTHORIZED).json({
+        message: HttpMessages.INVALID_OR_EXPIRED_ACCESS_TOKEN,
       });
     }
   };

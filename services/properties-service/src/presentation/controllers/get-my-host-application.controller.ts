@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../shared/http-status.enum.js";
 import type { Request, Response } from "express";
 import type { AuthenticatedRequest } from "../types/authenticated-request.js";
 import type { GetMyHostApplicationUseCase } from "../../application/use-cases/get-my-host-application.use-case.js";
@@ -16,9 +18,9 @@ export class GetMyHostApplicationController {
       );
 
     if (!application) {
-      res.status(404).json({
+      res.status(HttpStatus.NOT_FOUND).json({
         success: false,
-        message: "No host application found",
+        message: HttpMessages.NO_HOST_APPLICATION_FOUND,
       });
       return;
     }
@@ -27,7 +29,7 @@ export class GetMyHostApplicationController {
       protectedStorageRef?: string;
     };
 
-    res.status(200).json({
+    res.status(HttpStatus.OK).json({
       success: true,
       data: {
         id: application.props.id,

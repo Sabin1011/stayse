@@ -1,4 +1,6 @@
 
+import { HttpMessages } from "../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 
 import type { AuthenticatedRequest } from "../types/authenticated-request.js";
@@ -39,8 +41,8 @@ export class PropertyController {
         data: req.body as CreatePropertyRequest,
       });
 
-      res.status(201).json({
-        message: "Property draft created successfully",
+      res.status(HttpStatus.CREATED).json({
+        message: HttpMessages.PROPERTY_DRAFT_CREATED_SUCCESSFULLY,
         property,
       });
     } catch (error) {
@@ -62,8 +64,8 @@ export class PropertyController {
         status &&
         !Object.values(PropertyStatus).includes(status)
       ) {
-        res.status(400).json({
-          message: "Invalid property status",
+        res.status(HttpStatus.BAD_REQUEST).json({
+          message: HttpMessages.INVALID_PROPERTY_STATUS,
         });
         return;
       }
@@ -72,7 +74,7 @@ export class PropertyController {
         const page = typeof req.query.page === "string" ? Number(req.query.page) : req.query.page === undefined ? 1 : NaN;
         const limit = typeof req.query.limit === "string" ? Number(req.query.limit) : req.query.limit === undefined ? 10 : NaN;
         if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
-          res.status(400).json({ message: "Page must be positive and limit must be between 1 and 50." });
+          res.status(HttpStatus.BAD_REQUEST).json({ message: HttpMessages.INVALID_HOST_PROPERTY_PAGINATION });
           return;
         }
 
@@ -90,7 +92,7 @@ export class PropertyController {
         ...(status ? { status } : {}),
         });
 
-      res.status(200).json({
+      res.status(HttpStatus.OK).json({
         properties,
         total: properties.length,
       });
@@ -113,13 +115,13 @@ export class PropertyController {
       });
 
       if (!property) {
-        res.status(404).json({
-          message: "Property not found",
+        res.status(HttpStatus.NOT_FOUND).json({
+          message: HttpMessages.PROPERTY_NOT_FOUND,
         });
         return;
       }
 
-      res.status(200).json({ property });
+      res.status(HttpStatus.OK).json({ property });
     } catch (error) {
       next(error);
     }
@@ -141,14 +143,14 @@ export class PropertyController {
       });
 
       if (!property) {
-        res.status(404).json({
-          message: "Property not found",
+        res.status(HttpStatus.NOT_FOUND).json({
+          message: HttpMessages.PROPERTY_NOT_FOUND,
         });
         return;
       }
 
-      res.status(200).json({
-        message: "Property updated successfully",
+      res.status(HttpStatus.OK).json({
+        message: HttpMessages.PROPERTY_UPDATED_SUCCESSFULLY,
         property,
       });
     } catch (error) {
@@ -170,14 +172,14 @@ export class PropertyController {
       });
 
       if (!deleted) {
-        res.status(404).json({
-          message: "Property not found",
+        res.status(HttpStatus.NOT_FOUND).json({
+          message: HttpMessages.PROPERTY_NOT_FOUND,
         });
         return;
       }
 
-      res.status(200).json({
-        message: "Property deleted successfully",
+      res.status(HttpStatus.OK).json({
+        message: HttpMessages.PROPERTY_DELETED_SUCCESSFULLY,
       });
     } catch (error) {
       next(error);
@@ -198,14 +200,14 @@ export class PropertyController {
         });
 
         if (!property) {
-        res.status(404).json({
-            message: "Property not found",
+        res.status(HttpStatus.NOT_FOUND).json({
+            message: HttpMessages.PROPERTY_NOT_FOUND,
         });
         return;
         }
 
-        res.status(200).json({
-        message: "Property submitted for review successfully",
+        res.status(HttpStatus.OK).json({
+        message: HttpMessages.PROPERTY_SUBMITTED_FOR_REVIEW_SUCCESSFULLY,
         property,
         });
     } catch (error) {

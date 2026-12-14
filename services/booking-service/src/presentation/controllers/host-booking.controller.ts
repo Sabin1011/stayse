@@ -1,3 +1,4 @@
+import { HttpStatus } from "../../shared/http-status.enum.js";
 import type {
   Request,
   Response,
@@ -36,7 +37,7 @@ export class HostBookingController {
         bookingId,
       });
 
-      res.status(200).json({ booking: result });
+      res.status(HttpStatus.OK).json({ booking: result });
     } catch (error) {
       next(error);
     }
@@ -67,7 +68,7 @@ export class HostBookingController {
         }),
       });
 
-      res.status(200).json(result);
+      res.status(HttpStatus.OK).json(result);
     } catch (error) {
       next(error);
     }

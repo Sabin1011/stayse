@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../shared/http-status.enum.js";
 import type {
   Request,
   Response,
@@ -43,8 +45,8 @@ export class AdminPropertyController {
         requestedLimit < 1 ||
         requestedLimit > 50
       ) {
-        res.status(400).json({
-          message: "Page must be a positive integer and limit must be between 1 and 50",
+        res.status(HttpStatus.BAD_REQUEST).json({
+          message: HttpMessages.INVALID_PROPERTY_REVIEW_PAGINATION,
         });
         return;
       }
@@ -70,8 +72,8 @@ export class AdminPropertyController {
             requestedStatus as PropertyStatus,
           )
         ) {
-          res.status(400).json({
-            message: "Invalid property status filter",
+          res.status(HttpStatus.BAD_REQUEST).json({
+            message: HttpMessages.INVALID_PROPERTY_STATUS_FILTER,
           });
           return;
         }
@@ -85,7 +87,7 @@ export class AdminPropertyController {
         limit: requestedLimit,
       });
 
-      res.status(200).json(result);
+      res.status(HttpStatus.OK).json(result);
     } catch (error) {
       next(error);
     }
@@ -103,13 +105,13 @@ export class AdminPropertyController {
         );
 
       if (!property) {
-        res.status(404).json({
-          message: "Property not found",
+        res.status(HttpStatus.NOT_FOUND).json({
+          message: HttpMessages.PROPERTY_NOT_FOUND,
         });
         return;
       }
 
-      res.status(200).json({ property });
+      res.status(HttpStatus.OK).json({ property });
     } catch (error) {
       next(error);
     }
@@ -151,8 +153,8 @@ export class AdminPropertyController {
         (action === "REQUEST_CHANGES" || action === "REJECT") &&
         !note
       ) {
-        res.status(400).json({
-          message: "A review note is required",
+        res.status(HttpStatus.BAD_REQUEST).json({
+          message: HttpMessages.A_REVIEW_NOTE_IS_REQUIRED,
         });
         return;
       }
@@ -170,14 +172,14 @@ export class AdminPropertyController {
       });
 
       if (!property) {
-        res.status(404).json({
-          message: "Property not found",
+        res.status(HttpStatus.NOT_FOUND).json({
+          message: HttpMessages.PROPERTY_NOT_FOUND,
         });
         return;
       }
 
-      res.status(200).json({
-        message: "Property review completed successfully",
+      res.status(HttpStatus.OK).json({
+        message: HttpMessages.PROPERTY_REVIEW_COMPLETED_SUCCESSFULLY,
         property,
       });
     } catch (error) {

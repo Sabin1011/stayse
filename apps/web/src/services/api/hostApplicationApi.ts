@@ -48,7 +48,7 @@ export const updateAndResubmitHostApplication = async (
   data: SubmitHostApplicationRequest
 ): Promise<UpdateHostApplicationResponse> => {
   const response =
-    await axiosInstance.put<UpdateHostApplicationResponse>(
+    await axiosInstance.patch<UpdateHostApplicationResponse>(
       "/host-applications/me",
       data
     );

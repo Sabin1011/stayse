@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 import type { EmailSender } from "../../../application/interfaces/email/email-sender.interface.js";
 
@@ -13,8 +15,8 @@ export class TestEmailController {
       const { email } = req.body;
 
       if (typeof email !== "string" || !email.includes("@")) {
-        res.status(400).json({
-          message: "A valid email address is required",
+        res.status(HttpStatus.BAD_REQUEST).json({
+          message: HttpMessages.A_VALID_EMAIL_ADDRESS_IS_REQUIRED,
         });
         return;
       }
@@ -25,8 +27,8 @@ export class TestEmailController {
         "Hello! This is a test email from the Stayse Auth Service using Nodemailer and Gmail SMTP.",
       );
 
-      res.status(200).json({
-        message: "Test email sent successfully",
+      res.status(HttpStatus.OK).json({
+        message: HttpMessages.TEST_EMAIL_SENT_SUCCESSFULLY,
       });
     } catch (error) {
       next(error);

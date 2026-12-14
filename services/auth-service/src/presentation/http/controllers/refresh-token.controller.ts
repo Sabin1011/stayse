@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 
 import type { RefreshAccessToken } from "../../../application/use-cases/refresh-access-token.use-case.js";
@@ -21,8 +23,8 @@ export class RefreshTokenController {
       const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
 
       if (!refreshToken) {
-        res.status(401).json({
-          message: "Refresh token is required",
+        res.status(HttpStatus.UNAUTHORIZED).json({
+          message: HttpMessages.REFRESH_TOKEN_IS_REQUIRED,
         });
         return;
       }
@@ -35,8 +37,8 @@ export class RefreshTokenController {
         refreshCookieOptions,
       );
 
-      res.status(200).json({
-        message: "Token refreshed successfully",
+      res.status(HttpStatus.OK).json({
+        message: HttpMessages.TOKEN_REFRESHED_SUCCESSFULLY,
         accessToken: result.accessToken,
       });
     } catch (error) {

@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 
 import { GetPublishedPropertiesUseCase } from "../../application/use-cases/public/get-published-properties.use-case.js";
@@ -24,7 +26,7 @@ export class PublicPropertyController {
       const properties =
         await this.getPublishedPropertiesUseCase.execute();
 
-      res.status(200).json({
+      res.status(HttpStatus.OK).json({
         properties,
         total: properties.length,
       });
@@ -45,13 +47,13 @@ export class PublicPropertyController {
         );
 
       if (!property) {
-        res.status(404).json({
-          message: "Published property not found",
+        res.status(HttpStatus.NOT_FOUND).json({
+          message: HttpMessages.PUBLISHED_PROPERTY_NOT_FOUND,
         });
         return;
       }
 
-      res.status(200).json({ property });
+      res.status(HttpStatus.OK).json({ property });
     } catch (error) {
       next(error);
     }
@@ -72,8 +74,8 @@ export class PublicPropertyController {
         (req.query.maxPrice !== undefined && maxPrice === undefined) ||
         (req.query.guests !== undefined && guests === undefined)
       ) {
-        res.status(400).json({
-          message: "Price and guest filters must be valid numbers",
+        res.status(HttpStatus.BAD_REQUEST).json({
+          message: HttpMessages.INVALID_PRICE_OR_GUEST_FILTER,
         });
         return;
       }
@@ -86,15 +88,15 @@ export class PublicPropertyController {
           maxPrice !== undefined &&
           minPrice > maxPrice)
       ) {
-        res.status(400).json({
-          message: "Invalid search filter values",
+        res.status(HttpStatus.BAD_REQUEST).json({
+          message: HttpMessages.INVALID_SEARCH_FILTER_VALUES,
         });
         return;
       }
 
       const bounds = this.parseBounds(req.query.bounds);
       if (req.query.bounds !== undefined && !bounds) {
-        res.status(400).json({ message: "Invalid map bounds" });
+        res.status(HttpStatus.BAD_REQUEST).json({ message: HttpMessages.INVALID_MAP_BOUNDS });
         return;
       }
 
@@ -110,7 +112,7 @@ export class PublicPropertyController {
         (req.query.destination !== undefined && (!destination || destination.length > 200)) ||
         (req.query.countryCode !== undefined && (!countryCode || !/^[A-Z]{2}$/.test(countryCode)))
       ) {
-        res.status(400).json({ message: "Invalid destination filter" });
+        res.status(HttpStatus.BAD_REQUEST).json({ message: HttpMessages.INVALID_DESTINATION_FILTER });
         return;
       }
 
@@ -140,7 +142,7 @@ export class PublicPropertyController {
           ...(countryCode ? { countryCode } : {}),
         });
 
-      res.status(200).json({
+      res.status(HttpStatus.OK).json({
         properties,
         total: properties.length,
       });

@@ -276,14 +276,14 @@ export default function AdminPropertyDetailsPage() {
     : null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       <PageHeader
         title="Review property"
         description="Inspect the submitted property details, location, pricing and images."
         action={
           <Link
             to={queuePath}
-            className="flex items-center gap-2 text-sm font-semibold text-primary"
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-5 py-3 text-sm font-semibold text-text shadow-sm transition hover:border-primary/40 hover:bg-surface-secondary"
           >
             <ArrowLeft size={17} />
             Back to queue

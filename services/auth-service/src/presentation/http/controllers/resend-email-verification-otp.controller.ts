@@ -1,4 +1,6 @@
 
+import { HttpMessages } from "../../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 
 import type { UserRepository } from "../../../application/interfaces/repositories/user-repository.interface.js";
@@ -21,8 +23,8 @@ export class ResendEmailVerificationOtpController {
     const validation = resendEmailVerificationOtpSchema.safeParse(req.body);
 
     if (!validation.success) {
-      res.status(400).json({
-        message: "Validation failed",
+      res.status(HttpStatus.BAD_REQUEST).json({
+        message: HttpMessages.VALIDATION_FAILED,
         errors: validation.error.issues.map((issue) => ({
           field: issue.path.join("."),
           message: issue.message,
@@ -54,8 +56,8 @@ export class ResendEmailVerificationOtpController {
     userId: user.id,
     });
 
-      res.status(200).json({
-        message: "A new verification code has been sent to your email",
+      res.status(HttpStatus.OK).json({
+        message: HttpMessages.EMAIL_VERIFICATION_CODE_RESENT,
       });
     } catch (error) {
       next(error);

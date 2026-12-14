@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 
@@ -59,8 +61,8 @@ export class PaymentController {
         idempotencyKey: idempotencyKey.data,
       });
 
-      res.status(201).json({
-        message: "Payment order created successfully",
+      res.status(HttpStatus.CREATED).json({
+        message: HttpMessages.PAYMENT_ORDER_CREATED_SUCCESSFULLY,
         payment: {
           id: result.payment.props.id,
           bookingId: result.payment.props.bookingId,
@@ -100,10 +102,10 @@ export class PaymentController {
 
       const confirmed = result.outcome === "CONFIRMED";
 
-      res.status(confirmed ? 200 : 202).json({
+      res.status(confirmed ? HttpStatus.OK : HttpStatus.ACCEPTED).json({
         message: confirmed
-          ? "Payment verified and booking confirmed"
-          : "Payment received, but booking confirmation requires refund handling",
+          ? HttpMessages.PAYMENT_VERIFIED_AND_BOOKING_CONFIRMED
+          : HttpMessages.PAYMENT_REQUIRES_REFUND_HANDLING,
         paymentId: result.paymentId,
         bookingId: result.bookingId,
         outcome: result.outcome,
@@ -135,8 +137,8 @@ export class PaymentController {
           razorpayPaymentId: body.razorpay_payment_id,
         });
 
-      res.status(200).json({
-        message: "Failed payment attempt recorded",
+      res.status(HttpStatus.OK).json({
+        message: HttpMessages.FAILED_PAYMENT_ATTEMPT_RECORDED,
         paymentId: result.paymentId,
         status: result.status,
       });
