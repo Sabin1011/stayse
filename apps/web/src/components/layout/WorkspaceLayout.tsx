@@ -1,6 +1,8 @@
-import { useRef } from "react";
+import { useRef, Suspense} from "react";
 import { Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router-dom";
 import { X } from "lucide-react";
+import PageLoader from "../feedback/PageLoader";
+import ErrorBoundary from "../feedback/ErrorBoundary";
 
 import DashboardSidebar, { type DashboardSidebarProps } from "./DashboardSidebar";
 import DashboardHeader from "./DashboardHeader";
@@ -58,7 +60,11 @@ export default function WorkspaceLayout(props: Omit<DashboardSidebarProps, "onNa
         />
 
         <main className="mx-auto w-full max-w-[94rem] px-4 py-7 sm:px-7 lg:px-9 lg:py-9">
-          <Outlet />
+          <ErrorBoundary key={pathname}>
+            <Suspense fallback={<PageLoader />}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
         </main>
         <ScrollRestoration />
       </div>
