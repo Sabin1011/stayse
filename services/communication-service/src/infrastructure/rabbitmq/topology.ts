@@ -1,3 +1,4 @@
+import type { EventType } from "@stayse/contracts";
 import type { Channel } from "amqplib";
 
 export interface Topology {
@@ -17,7 +18,7 @@ export const communicationTopology: Topology = {
       "user.registered", "user.password.changed", "host.application.approved",
       "host.application.rejected", "message.unread.reminder",
     ],
-  },
+  } satisfies Record<string, (EventType | `${string}.*`)[]>,
   delays: [5000, 10000, 20000],
 };
 

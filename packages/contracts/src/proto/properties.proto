@@ -1,0 +1,40 @@
+syntax = "proto3";
+package stayse.properties.v1;
+
+service PropertyService {
+  rpc GetPropertySummary (PropertyRequest) returns (PropertySummary);
+  rpc GetPropertyHost (PropertyRequest) returns (PropertyHost);
+  rpc GetPropertyForBooking (PropertyRequest) returns (BookableProperty);
+  rpc GetHostProperties (HostRequest) returns (HostProperties);
+}
+
+message PropertyRequest {
+  string property_id = 1;
+}
+message HostRequest {
+  string host_id = 1;
+}
+message PropertyHost {
+  string property_id = 1;
+  string host_id = 2;
+}
+message PropertySummary {
+  string property_id = 1;
+  string host_id = 2;
+  string title = 3;
+  string city = 4;
+  string state = 5;
+  optional string cover_image_url = 6;
+}
+message HostProperties {
+  repeated PropertySummary properties = 1;
+}
+message BookableProperty {
+  string property_id = 1;
+  string host_id = 2;
+  bool is_published = 3;
+  uint32 max_guests = 4;
+  uint64 price_per_night_minor = 5;
+  uint64 cleaning_fee_minor = 6;
+  string currency = 7;
+}

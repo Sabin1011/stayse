@@ -13,7 +13,7 @@ COPY . .
 RUN pnpm install --filter properties-service... --frozen-lockfile
 
 # Build Property Service
-RUN pnpm --filter properties-service build
+RUN pnpm --filter properties-service... build
 
 ENV NODE_ENV=production
 ENV PORT=3001

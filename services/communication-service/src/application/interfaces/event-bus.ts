@@ -1,8 +1,5 @@
-export interface EventMessage {
-  id: string;
-  type: string;
-  payload: unknown;
-}
+import type { EventMessage } from "@stayse/contracts";
+export type { EventMessage } from "@stayse/contracts";
 
 export interface EventPublisher {
   publish(event: EventMessage): Promise<void>;

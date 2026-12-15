@@ -12,7 +12,7 @@ COPY . .
 RUN pnpm install --filter auth-service... --frozen-lockfile
 
 # Build Auth Service
-RUN pnpm --filter auth-service build
+RUN pnpm --filter auth-service... build
 
 ENV NODE_ENV=production
 ENV PORT=3000

@@ -1,0 +1,32 @@
+syntax = "proto3";
+package stayse.auth.v1;
+
+service UserService {
+  rpc GetUserById (UserRequest) returns (UserProfile);
+  rpc GetUsersByIds (UsersRequest) returns (UsersResponse);
+  rpc GetUserContact (UserRequest) returns (UserContact);
+  rpc GetUserAccountStatus (UserRequest) returns (UserAccountStatus);
+}
+
+message UserRequest {
+  string user_id = 1;
+}
+message UsersRequest {
+  repeated string user_ids = 1;
+}
+message UserProfile {
+  string id = 1;
+  string full_name = 2;
+  optional string avatar_url = 3;
+}
+message UsersResponse {
+  repeated UserProfile users = 1;
+}
+message UserContact {
+  string user_id = 1;
+  string email = 2;
+}
+message UserAccountStatus {
+  string user_id = 1;
+  string status = 2;
+}
