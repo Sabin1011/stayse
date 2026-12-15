@@ -7,6 +7,7 @@ export class HealthController {
   constructor(
     private readonly isReady: () => Promise<boolean>,
     private readonly cacheConnected: () => boolean,
+    private readonly brokerConnected: () => boolean,
   ) {}
 
   health = (_req: Request, res: Response) => {
@@ -20,6 +21,7 @@ export class HealthController {
         status: ready ? "ready" : "not_ready",
         service,
         cache: this.cacheConnected() ? "connected" : "unavailable",
+        broker: this.brokerConnected() ? "connected" : "unavailable",
       });
   };
 }

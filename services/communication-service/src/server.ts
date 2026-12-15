@@ -4,6 +4,10 @@ import { env } from "./config/env.js";
 import { databaseReady, postgresPool } from "./infrastructure/database/postgres/pool.js";
 import { RedisCache } from "./infrastructure/redis/redis-cache.js";
 
+import { Broker, brokerOptions } from "./infrastructure/rabbitmq/broker.js";
+
+const broker = new Broker(brokerOptions(env.RABBITMQ_HOST, env.RABBITMQ_PORT, env.RABBITMQ_PASSWORD));
+broker.start();
 const cache = new RedisCache({
   host: env.REDIS_HOST,
   port: env.REDIS_PORT,
@@ -14,6 +18,7 @@ let shuttingDown = false;
 const server = createServer(createApp(
   async () => !shuttingDown && databaseReady(),
   () => cache.isConnected(),
+  () => broker.isConnected(),
 ));
 
 server.listen(env.PORT, "0.0.0.0", () => {
@@ -31,6 +36,7 @@ function shutdown() {
   timeout.unref();
 
   server.close(async () => {
+    await broker.close();
     cache.close();
     await postgresPool.end();
     clearTimeout(timeout);
