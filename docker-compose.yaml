@@ -158,6 +158,33 @@ services:
       - nominatim_data:/var/lib/postgresql/16/main
       - ./.nominatim:/nominatim/input:ro
 
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    user: redis
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    command:
+      - sh
+      - -ec
+      - |
+        hash=$$(printf %s "$$REDISCLI_AUTH" | sha256sum | cut -d' ' -f1)
+        exec redis-server - <<EOF
+        save ""
+        appendonly no
+        maxmemory 128mb
+        maxmemory-policy allkeys-lru
+        user default off
+        user communication on #$$hash ~communication:* +ping +get +set +del +quit
+        EOF
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --user communication ping | grep -qx PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   communication-db-setup:
     image: postgres:17
     depends_on:
@@ -175,11 +202,16 @@ services:
 
   communication-service:
     depends_on:
+      redis:
+        condition: service_started
       communication-db-setup:
         condition: service_completed_successfully
     environment:
       DB_HOST: postgres
       DB_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
       DB_NAME: stayse_communication
       DB_USER: communication_user
       DB_PASSWORD: ${COMMUNICATION_DB_PASSWORD:?Set COMMUNICATION_DB_PASSWORD in .env}
