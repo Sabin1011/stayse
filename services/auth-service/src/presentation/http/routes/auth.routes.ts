@@ -109,7 +109,12 @@ export function createAuthRoutes(
 
   router.post("/verify-email", verifyEmailOtpController.handle);
   router.post("/resend-otp", resendEmailVerificationOtpController.handle,);
-  router.post("/test-email", testEmailController.handle);
+  router.post(
+    "/test-email",
+    authenticateMiddleware.handle,
+    authorizeRolesMiddleware.require("admin"),
+    testEmailController.handle,
+  );
   router.post("/login", loginUserController.handle);
   router.post("/refresh", refreshTokenController.handle);
   router.post("/logout", logoutController.handle);

@@ -9,7 +9,11 @@ import {
   guestTripController,
 } from "../../infrastructure/di/container.js";
 
+import { requireRole } from "../middleware/authorize-roles.middleware.js";
+
 const router = Router();
+const guestOnly = [authenticateMiddleware.handle, requireRole("guest")];
+const hostOnly = [authenticateMiddleware.handle, requireRole("host")];
 
 router.get(
   "/availability",
@@ -18,31 +22,31 @@ router.get(
 
 router.post(
   "/inventory",
-  authenticateMiddleware.handle,
+  hostOnly,
   propertyInventoryController.create,
 );
 
 router.post(
   "/",
-  authenticateMiddleware.handle,
+  guestOnly,
   bookingController.create,
 );
 
 router.post(
   "/:bookingId/payments/order",
-  authenticateMiddleware.handle,
+  guestOnly,
   paymentController.createOrder,
 );
 
 router.post(
   "/:bookingId/payments/verify",
-  authenticateMiddleware.handle,
+  guestOnly,
   paymentController.verifyPayment,
 );
 
 router.post(
   "/:bookingId/payments/failed",
-  authenticateMiddleware.handle,
+  guestOnly,
   paymentController.recordPaymentFailure,
 );
 
@@ -53,17 +57,17 @@ router.get(
 
 router.get(
   "/host",
-  authenticateMiddleware.handle,
+  hostOnly,
   hostBookingController.getMine,
 );
 
 router.get(
   "/host/:bookingId",
-  authenticateMiddleware.handle,
+  hostOnly,
   hostBookingController.getOne,
 );
 
-router.get("/trips", authenticateMiddleware.handle, guestTripController.getMine);
-router.get("/trips/:bookingId", authenticateMiddleware.handle, guestTripController.getOne);
+router.get("/trips", guestOnly, guestTripController.getMine);
+router.get("/trips/:bookingId", guestOnly, guestTripController.getOne);
 
 export default router;

@@ -19,7 +19,13 @@ export default function RoleBasedRoute({
   );
 
   if (!hasRequiredRole) {
-    return <Navigate to="/" replace />;
+    if (user.roles.includes("admin")) {
+      return <Navigate to="/admin/dashboard" replace />;
+    }
+    if (user.roles.includes("guest") || user.roles.includes("host")) {
+      return <Navigate to="/" replace />;
+    }
+    return <Navigate to="/account/profile" replace />;
   }
 
   return <Outlet />;
