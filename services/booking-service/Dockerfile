@@ -8,7 +8,7 @@ COPY . .
 
 RUN pnpm install --filter booking-service... --frozen-lockfile
 
-RUN pnpm --filter booking-service build
+RUN pnpm --filter booking-service... build
 
 ENV NODE_ENV=production
 ENV PORT=3002

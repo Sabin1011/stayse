@@ -1,14 +1,9 @@
 import type { Channel, ConsumeMessage } from "amqplib";
-import { z } from "zod";
+import { eventSchema } from "@stayse/contracts";
 import { PermanentEventError, type Subscription } from "../../application/interfaces/event-bus.js";
 import { retryKey } from "./topology.js";
 import type { Publisher } from "./publisher.js";
 
-export const envelope = z.object({
-  id: z.string().min(1),
-  type: z.string().min(1),
-  payload: z.json(),
-});
 
 export async function deliver(
   channel: Channel,
@@ -21,7 +16,7 @@ export async function deliver(
   const attempt = message.properties.headers?.["x-attempt"] ?? 0;
   let event;
   try {
-    event = envelope.parse(JSON.parse(message.content.toString()));
+    event = eventSchema.parse(JSON.parse(message.content.toString()));
   } catch {
     channel.nack(message, false, false);
     return;

@@ -1,0 +1,30 @@
+syntax = "proto3";
+package stayse.booking.v1;
+
+service BookingService {
+  rpc GetBookingSummary (BookingRequest) returns (BookingSummary);
+  rpc ValidateBookingParticipant (ParticipantRequest) returns (ParticipantResponse);
+}
+
+message BookingRequest {
+  string booking_id = 1;
+}
+message BookingSummary {
+  string booking_id = 1;
+  string booking_reference = 2;
+  string guest_id = 3;
+  string host_id = 4;
+  string property_id = 5;
+  string status = 6;
+  string check_in = 7;
+  string check_out = 8;
+  uint64 total_amount_minor = 9;
+  string currency = 10;
+}
+message ParticipantRequest {
+  string booking_id = 1;
+  string user_id = 2;
+}
+message ParticipantResponse {
+  bool is_participant = 1;
+}

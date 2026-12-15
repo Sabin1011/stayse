@@ -20,7 +20,7 @@ test("persistent delivery and consumer recovery", {
   let received = false;
   const broker = new Broker(options, [
     { queue: active, async handle() { received = true; } },
-  ], { exchange, bindings: { [queue]: ["before"], [active]: ["after"] }, delays: [] });
+  ], { exchange, bindings: { [queue]: ["user.registered"], [active]: ["user.profile.updated"] }, delays: [] });
   t.after(async () => {
     await broker.close();
     const cleanup = await connect(options);
@@ -40,10 +40,11 @@ test("persistent delivery and consumer recovery", {
   });
   broker.start();
   await waitFor(() => broker.isConnected());
-  await broker.publish({ id: "persistent", type: "before", payload: {} });
+  const metadata = { version: 1, occurredAt: new Date().toISOString(), correlationId: randomUUID() } as const;
+  await broker.publish({ id: "persistent", type: "user.registered", ...metadata, payload: { userId: "sample" } });
   await promisify(execFile)("docker", ["compose", "restart", "rabbitmq"]);
   await waitFor(() => broker.isConnected());
-  await broker.publish({ id: "recovered", type: "after", payload: {} });
+  await broker.publish({ id: "recovered", type: "user.profile.updated", ...metadata, payload: { userId: "sample" } });
   await waitFor(() => received);
   const inspector = await connect(options);
   try {

@@ -1,7 +1,8 @@
 import { connect, type Options } from "amqplib";
 import { setTimeout } from "node:timers/promises";
 import type { EventMessage, EventPublisher, Subscription } from "../../application/interfaces/event-bus.js";
-import { deliver, envelope } from "./consumer.js";
+import { eventSchema } from "@stayse/contracts";
+import { deliver } from "./consumer.js";
 import { Publisher } from "./publisher.js";
 import { communicationTopology, configureTopology, type Topology } from "./topology.js";
 
@@ -30,7 +31,7 @@ export class Broker implements EventPublisher {
 
   async publish(event: EventMessage) {
     if (!this.publisher) throw new Error("RabbitMQ unavailable");
-    await this.publisher.send(this.topology.exchange, event.type, envelope.parse(event));
+    await this.publisher.send(this.topology.exchange, event.type, eventSchema.parse(event));
   }
 
   async close() {
