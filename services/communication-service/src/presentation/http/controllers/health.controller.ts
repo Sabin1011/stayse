@@ -4,7 +4,10 @@ import { HttpStatus } from "../../../shared/http-status.enum.js";
 const service = "stayse-communication-service";
 
 export class HealthController {
-  constructor(private readonly isReady: () => Promise<boolean>) {}
+  constructor(
+    private readonly isReady: () => Promise<boolean>,
+    private readonly cacheConnected: () => boolean,
+  ) {}
 
   health = (_req: Request, res: Response) => {
     res.status(HttpStatus.OK).json({ status: "ok", service });
@@ -13,6 +16,10 @@ export class HealthController {
   readiness = async (_req: Request, res: Response) => {
     const ready = await this.isReady();
     res.status(ready ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE)
-      .json({ status: ready ? "ready" : "not_ready", service });
+      .json({
+        status: ready ? "ready" : "not_ready",
+        service,
+        cache: this.cacheConnected() ? "connected" : "unavailable",
+      });
   };
 }

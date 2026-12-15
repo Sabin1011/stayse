@@ -2,9 +2,19 @@ import { createServer } from "node:http";
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
 import { databaseReady, postgresPool } from "./infrastructure/database/postgres/pool.js";
+import { RedisCache } from "./infrastructure/redis/redis-cache.js";
+
+const cache = new RedisCache({
+  host: env.REDIS_HOST,
+  port: env.REDIS_PORT,
+  password: env.REDIS_PASSWORD,
+});
 
 let shuttingDown = false;
-const server = createServer(createApp(async () => !shuttingDown && databaseReady()));
+const server = createServer(createApp(
+  async () => !shuttingDown && databaseReady(),
+  () => cache.isConnected(),
+));
 
 server.listen(env.PORT, "0.0.0.0", () => {
   console.log(`Communication service listening on port ${env.PORT}`);
@@ -21,6 +31,7 @@ function shutdown() {
   timeout.unref();
 
   server.close(async () => {
+    cache.close();
     await postgresPool.end();
     clearTimeout(timeout);
     console.log("Communication service stopped");
