@@ -2,6 +2,10 @@ import "dotenv/config";
 import { z } from "zod";
 
 export const env = z.object({
+  GRPC_PORT: z.coerce.number().int().min(1).max(65535).default(50053),
+  AUTH_GRPC_ADDRESS: z.string().min(1).default("127.0.0.1:50051"),
+  PROPERTIES_GRPC_ADDRESS: z.string().min(1).default("127.0.0.1:50052"),
+  GRPC_SERVICE_TOKEN: z.string().min(32),
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3003),
   RABBITMQ_HOST: z.string().min(1).default("127.0.0.1"),

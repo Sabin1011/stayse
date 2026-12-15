@@ -8,10 +8,12 @@
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
     "test:rabbitmq": "node --env-file=../../.env --import tsx --test --test-concurrency=1 src/infrastructure/rabbitmq/*.test.ts",
+    "test:grpc": "node --env-file=../../.env --import tsx --test src/presentation/grpc/communication.grpc-controller.test.ts",
     "test:redis": "node --env-file=../../.env --import tsx --test src/infrastructure/redis/redis-cache.test.ts",
     "test": "tsx --test src/presentation/http/routes/health.routes.test.ts"
   },
   "dependencies": {
+    "@grpc/grpc-js": "^1.14.0",
     "@stayse/contracts": "workspace:*",
     "amqplib": "~0.10.9",
     "dotenv": "^18.0.9",

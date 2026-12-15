@@ -1,3 +1,4 @@
+import { createPropertyServer } from "../../presentation/grpc/property.grpc-controller.js";
 
 import { MongoHostApplicationRepository } from "../repositories/mongo-host-application.repository.js";
 import { GetAdminDashboardUseCase } from "../../application/use-cases/admin/get-admin-dashboard.use-case.js";
@@ -247,6 +248,7 @@ export const authorizeAdminMiddleware =
 // --------------------------------------------------
 
 const propertyRepository = new MongoPropertyRepository();
+export const createPropertiesGrpc = (token: string) => createPropertyServer(propertyRepository, token);
 
 export const getAdminDashboardUseCase = new GetAdminDashboardUseCase(
   hostApplicationRepository,

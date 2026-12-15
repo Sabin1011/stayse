@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./grpc": "./dist/grpc.js",
     ".": "./dist/index.js",
     "./rpc/*": "./dist/generated/*.js"
   },
