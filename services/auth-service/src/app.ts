@@ -1,4 +1,5 @@
 
+import { HttpStatus } from "./shared/http-status.enum.js";
 import express from "express";
 import cookieParser from "cookie-parser";
 
@@ -21,6 +22,8 @@ import {
   updateUserProfile,
   uploadProfileImage,
   assignUserRoleController,
+  requestEmailChangeOtpController,
+  verifyEmailChangeOtpController,
 } from "./infrastructure/di/container.js";
 
 import { createAuthRoutes } from "./presentation/http/routes/auth.routes.js";
@@ -34,7 +37,7 @@ app.use(express.json());
 app.use(cookieParser());
 
 app.get("/health", (_req, res) => {
-  res.status(200).json({
+  res.status(HttpStatus.OK).json({
     status: "ok",
     service: "stayse-auth-service",
   });
@@ -61,6 +64,8 @@ app.use(
     updateUserProfile,
     uploadProfileImage,
     assignUserRoleController,
+    requestEmailChangeOtpController,
+    verifyEmailChangeOtpController,
   ),
 );
 

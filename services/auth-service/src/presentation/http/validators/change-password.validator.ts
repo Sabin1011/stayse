@@ -1,4 +1,6 @@
+import { HttpMessages } from "../../../shared/http-messages.constants.js";
 import { z } from "zod";
+import { passwordSchema } from "./password.schema.js";
 
 export const changePasswordSchema = z
   .object({
@@ -6,15 +8,12 @@ export const changePasswordSchema = z
       .string()
       .min(1, "Current password is required"),
 
-    newPassword: z
-      .string()
-      .min(8, "Password must contain at least 8 characters")
-      .max(72, "Password cannot exceed 72 characters"),
+    newPassword: passwordSchema,
   })
   .refine(
     (data) => data.currentPassword !== data.newPassword,
     {
-      message: "New password must be different from current password",
+      message: HttpMessages.NEW_PASSWORD_MUST_BE_DIFFERENT_FROM_CURRENT_PASSWORD,
       path: ["newPassword"],
     },
   );

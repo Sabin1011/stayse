@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 
 import type { ResetPassword } from "../../../application/use-cases/reset-password.use-case.js";
@@ -17,8 +19,8 @@ export class ResetPasswordController {
     const validation = resetPasswordSchema.safeParse(req.body);
 
     if (!validation.success) {
-      res.status(400).json({
-        message: "Validation failed",
+      res.status(HttpStatus.BAD_REQUEST).json({
+        message: HttpMessages.VALIDATION_FAILED,
         errors: validation.error.issues.map((issue) => ({
           field: issue.path.join("."),
           message: issue.message,
@@ -30,8 +32,8 @@ export class ResetPasswordController {
     try {
       await this.resetPassword.execute(validation.data);
 
-      res.status(200).json({
-        message: "Password reset successfully. Please sign in again.",
+      res.status(HttpStatus.OK).json({
+        message: HttpMessages.PASSWORD_RESET_SIGN_IN_AGAIN,
       });
     } catch (error) {
       next(error);

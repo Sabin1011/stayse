@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 import type { GetCurrentUserUseCase } from "../../../application/use-cases/get-current-user.use-case.js";
 
@@ -21,8 +23,8 @@ export class GetCurrentUserController {
         authenticatedUser.userId,
       );
 
-      res.status(200).json({
-        message: "User retrieved successfully",
+      res.status(HttpStatus.OK).json({
+        message: HttpMessages.USER_RETRIEVED_SUCCESSFULLY,
         user,
       });
     } catch (error) {

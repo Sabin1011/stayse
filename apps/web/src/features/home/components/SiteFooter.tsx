@@ -3,14 +3,14 @@ import { Link } from "react-router-dom";
 
 export default function SiteFooter() {
   return (
-    <footer className="mt-20 bg-slate-950 text-slate-300">
+    <footer className="mt-20 bg-feature feature-wash text-slate-300">
       <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
         <div>
           <Link
             to="/"
             className="text-3xl font-extrabold tracking-[-1.5px] text-white"
           >
-            stayse<span className="text-blue-400">.</span>
+            stayse<span className="text-feature-accent">.</span>
           </Link>
 
           <p className="mt-4 max-w-xs text-sm leading-6 text-slate-400">

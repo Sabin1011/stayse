@@ -1,4 +1,6 @@
 
+import { HttpMessages } from "../../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../../shared/http-status.enum.js";
 import type {Request, Response, NextFunction } from "express";
 import type { UserRepository } from "../../../application/interfaces/repositories/user-repository.interface.js";
 import type { AuthenticatedUser } from "./authenticate.middleware.js";
@@ -19,8 +21,8 @@ export class AuthorizeRolesMiddleware {
           .authenticatedUser as AuthenticatedUser | undefined;
 
         if (!authenticatedUser) {
-          res.status(401).json({
-            message: "Authentication required",
+          res.status(HttpStatus.UNAUTHORIZED).json({
+            message: HttpMessages.AUTHENTICATION_REQUIRED,
           });
           return;
         }
@@ -35,16 +37,16 @@ export class AuthorizeRolesMiddleware {
         );
 
         if (!hasRequiredRole) {
-          res.status(403).json({
-            message: "You do not have permission to access this resource",
+          res.status(HttpStatus.FORBIDDEN).json({
+            message: HttpMessages.YOU_DO_NOT_HAVE_PERMISSION_TO_ACCESS_THIS_RESOURCE,
           });
           return;
         }
 
         next();
       } catch {
-        res.status(500).json({
-          message: "Unable to verify user permissions",
+        res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
+          message: HttpMessages.UNABLE_TO_VERIFY_USER_PERMISSIONS,
         });
       }
     };

@@ -25,15 +25,29 @@ import type {
   SubmitHostApplicationDTO,
 } from "../dto/submit-host-application.dto.js";
 
+import type { HostAccountRepository } from "../interfaces/host-account.repository.js";
+
+import { HostAccountAlreadyExistsError } from "../../domain/errors/host-account.error.js";
+
+
 export class SubmitHostApplicationUseCase {
   constructor(
     private readonly hostApplicationRepository: HostApplicationRepository,
     private readonly hostDocumentRepository: HostApplicationDocumentRepository,
+    private readonly hostAccountRepository: HostAccountRepository,
   ) {}
 
   async execute(
     dto: SubmitHostApplicationDTO,
   ): Promise<HostApplication> {
+
+    const existingHostAccount =
+      await this.hostAccountRepository.findByUserId(dto.hostId);
+
+    if (existingHostAccount) {
+      throw new HostAccountAlreadyExistsError();
+    }
+
     // 1. Check whether the host already has an active application.
     const existingApplication =
       await this.hostApplicationRepository.findActiveByHostId(

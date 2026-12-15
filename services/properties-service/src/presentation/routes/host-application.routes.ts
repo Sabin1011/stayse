@@ -14,24 +14,27 @@ import {
   hostApplicationDocumentController,
 } from "../../infrastructure/di/container.js";
 
+import { requireRole } from "../middleware/authorize-roles.middleware.js";
+
 const router = Router();
+router.use(authenticateMiddleware.handle);
 
 router.get(
   "/me",
-  authenticateMiddleware.handle,
+  requireRole("guest", "host"),
   getMyHostApplicationController.getMine,
 );
 
-router.put(
+router.patch(
   "/me",
-  authenticateMiddleware.handle,
+  requireRole("guest"),
   validateRequest(submitHostApplicationSchema),
   hostApplicationController.updateAndResubmit,
 );
 
 router.post(
   "/",
-  authenticateMiddleware.handle,
+  requireRole("guest"),
   validateRequest(submitHostApplicationSchema),
   hostApplicationController.submit,
 );
@@ -39,7 +42,7 @@ router.post(
 // Upload host application document
 router.post(
   "/documents",
-  authenticateMiddleware.handle,
+  requireRole("guest"),
   uploadHostDocument,
   hostApplicationDocumentController.upload,
 );
@@ -47,7 +50,7 @@ router.post(
 // Download host application document
 router.get(
   "/documents/:reference",
-  authenticateMiddleware.handle,
+  requireRole("guest", "host"),
   hostApplicationDocumentController.download,
 );
 

@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 
 import type { ChangePassword } from "../../../application/use-cases/change-password.use-case.js";
@@ -28,9 +30,8 @@ export class ChangePasswordController {
         newPassword: input.newPassword,
       });
 
-      res.status(200).json({
-        message:
-          "Password changed successfully. Please sign in again.",
+      res.status(HttpStatus.OK).json({
+        message: HttpMessages.PASSWORD_CHANGED_SIGN_IN_AGAIN,
       });
     } catch (error) {
       next(error);

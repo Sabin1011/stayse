@@ -1,6 +1,5 @@
-
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -11,6 +10,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 
+import PageHeader from "../../../components/ui/PageHeader";
 import {
   getAdminHostApplicationById,
   reviewAdminHostApplication,
@@ -18,14 +18,64 @@ import {
   type AdminHostApplicationDetails,
 } from "../../../services/api/adminHostApplicationApi";
 
+type ReviewAction =
+  | "start-review"
+  | "approve"
+  | "reject"
+  | "request-changes";
+
 const statusStyles: Record<string, string> = {
   DRAFT: "bg-gray-100 text-gray-700",
-  SUBMITTED: "bg-blue-100 text-blue-700",
+  SUBMITTED: "bg-info-surface text-info",
   UNDER_REVIEW: "bg-amber-100 text-amber-700",
   CHANGES_REQUESTED: "bg-orange-100 text-orange-700",
   APPROVED: "bg-green-100 text-green-700",
   REJECTED: "bg-red-100 text-red-700",
 };
+
+const confirmationConfig = {
+  "start-review": {
+    title: "Start application review?",
+    description:
+      "This application will be marked as under review. You can continue evaluating the applicant's information and documents.",
+    buttonLabel: "Start review",
+    buttonClass: "bg-primary hover:bg-primary/90",
+    icon: Clock,
+  },
+  approve: {
+    title: "Approve this application?",
+    description:
+      "The applicant will receive host privileges and will be able to proceed with creating properties.",
+    buttonLabel: "Approve application",
+    buttonClass: "bg-green-600 hover:bg-green-700",
+    icon: CheckCircle2,
+  },
+  reject: {
+    title: "Reject this application?",
+    description:
+      "This application will be rejected. The applicant will not receive host privileges. Please ensure your review reason is appropriate.",
+    buttonLabel: "Reject application",
+    buttonClass: "bg-red-600 hover:bg-red-700",
+    icon: XCircle,
+  },
+  "request-changes": {
+    title: "Request changes?",
+    description:
+      "The applicant will be notified that changes are required before their application can be reviewed again.",
+    buttonLabel: "Request changes",
+    buttonClass: "bg-orange-600 hover:bg-orange-700",
+    icon: Clock,
+  },
+} satisfies Record<
+  ReviewAction,
+  {
+    title: string;
+    description: string;
+    buttonLabel: string;
+    buttonClass: string;
+    icon: typeof Clock;
+  }
+>;
 
 const formatDate = (value?: string | null) => {
   if (!value) return "—";
@@ -39,6 +89,8 @@ const formatDate = (value?: string | null) => {
 
 export default function AdminHostApplicationDetailsPage() {
   const { applicationId } = useParams<{ applicationId: string }>();
+  const { search } = useLocation();
+  const queuePath = `/admin/host-applications${search}`;
 
   const [application, setApplication] =
     useState<AdminHostApplicationDetails | null>(null);
@@ -46,9 +98,14 @@ export default function AdminHostApplicationDetailsPage() {
   const [reviewNote, setReviewNote] = useState("");
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
-  const [downloadingReference, setDownloadingReference] = useState<string | null>(null);
+  const [downloadingReference, setDownloadingReference] =
+    useState<string | null>(null);
+
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  const [confirmationAction, setConfirmationAction] =
+    useState<ReviewAction | null>(null);
 
   const loadApplication = useCallback(async () => {
     if (!applicationId) {
@@ -80,31 +137,17 @@ export default function AdminHostApplicationDetailsPage() {
     void loadApplication();
   }, [loadApplication]);
 
-  const handleReview = async (
-    action:
-      | "start-review"
-      | "approve"
-      | "reject"
-      | "request-changes",
-  ) => {
-    if (!application || !applicationId) return;
+  const handleReview = async (action: ReviewAction) => {
+    if (!application || !applicationId || actionLoading) return;
 
     if (
       (action === "reject" || action === "request-changes") &&
       !reviewNote.trim()
     ) {
       setError("A review note is required for this action.");
+      setConfirmationAction(null);
       return;
     }
-
-    const confirmationMessages: Record<string, string> = {
-      "start-review": "Start reviewing this application?",
-      approve: "Approve this host application?",
-      reject: "Reject this host application?",
-      "request-changes": "Request changes from this applicant?",
-    };
-
-    if (!window.confirm(confirmationMessages[action])) return;
 
     try {
       setActionLoading(true);
@@ -118,6 +161,7 @@ export default function AdminHostApplicationDetailsPage() {
       );
 
       setReviewNote("");
+      setConfirmationAction(null);
 
       await loadApplication();
 
@@ -128,14 +172,13 @@ export default function AdminHostApplicationDetailsPage() {
       ).response?.data?.message;
 
       setError(message ?? "Unable to update application review.");
+      setConfirmationAction(null);
     } finally {
       setActionLoading(false);
     }
   };
 
-  const handleDocumentDownload = async (
-    reference: string,
-  ) => {
+  const handleDocumentDownload = async (reference: string) => {
     if (!applicationId) return;
 
     try {
@@ -186,7 +229,7 @@ export default function AdminHostApplicationDetailsPage() {
     return (
       <div className="space-y-5">
         <Link
-          to="/admin/host-applications"
+          to={queuePath}
           className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
         >
           <ArrowLeft size={17} />
@@ -217,32 +260,25 @@ export default function AdminHostApplicationDetailsPage() {
   const address = applicant.residentialAddress;
 
   return (
-    <div className="space-y-6">
-      {/* Back navigation */}
-      <Link
-        to="/admin/host-applications"
-        className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
-      >
-        <ArrowLeft size={17} />
-        Back to applications
-      </Link>
+    <div className="space-y-7">
+      <PageHeader
+        title={applicant.legalName}
+        description="Host application review"
+        action={
+          <Link
+            to={queuePath}
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-5 py-3 text-sm font-semibold text-text shadow-sm transition hover:border-primary/40 hover:bg-surface-secondary"
+          >
+            <ArrowLeft size={16} />
+            Back to applications
+          </Link>
+        }
+      />
 
-      {/* Application header */}
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold text-primary">
-            HOST APPLICATION
-          </p>
-
-          <h1 className="mt-1 text-2xl font-extrabold text-text">
-            {applicant.legalName}
-          </h1>
-
-          <p className="mt-2 break-all text-xs text-text-secondary">
-            Application ID: {application.id}
-          </p>
-        </div>
-
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-5 py-4 sm:px-7">
+        <p className="min-w-0 break-all text-sm text-text-secondary">
+          Application ID: {application.id}
+        </p>
         <span
           className={`rounded-full px-3 py-1.5 text-xs font-bold ${
             statusStyles[application.status] ??
@@ -251,7 +287,7 @@ export default function AdminHostApplicationDetailsPage() {
         >
           {application.status.replaceAll("_", " ")}
         </span>
-      </header>
+      </div>
 
       {/* Error and success messages */}
       {error && (
@@ -279,20 +315,14 @@ export default function AdminHostApplicationDetailsPage() {
         </h2>
 
         <div className="grid gap-4 rounded-xl bg-background p-4 sm:grid-cols-2">
-          <Detail
-            label="Legal name"
-            value={applicant.legalName}
-          />
+          <Detail label="Legal name" value={applicant.legalName} />
 
           <Detail
             label="Phone"
             value={applicant.contactPhone || "Not provided"}
           />
 
-          <Detail
-            label="Email"
-            value={applicant.contactEmail}
-          />
+          <Detail label="Email" value={applicant.contactEmail} />
 
           <Detail
             label="Verification type"
@@ -448,7 +478,9 @@ export default function AdminHostApplicationDetailsPage() {
               <button
                 type="button"
                 disabled={actionLoading}
-                onClick={() => void handleReview("start-review")}
+                onClick={() =>
+                  setConfirmationAction("start-review")
+                }
                 className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-semibold text-text hover:border-primary disabled:opacity-50"
               >
                 <Clock size={17} />
@@ -459,7 +491,7 @@ export default function AdminHostApplicationDetailsPage() {
             <button
               type="button"
               disabled={actionLoading}
-              onClick={() => void handleReview("approve")}
+              onClick={() => setConfirmationAction("approve")}
               className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50"
             >
               <CheckCircle2 size={17} />
@@ -469,7 +501,9 @@ export default function AdminHostApplicationDetailsPage() {
             <button
               type="button"
               disabled={actionLoading || !reviewNote.trim()}
-              onClick={() => void handleReview("request-changes")}
+              onClick={() =>
+                setConfirmationAction("request-changes")
+              }
               className="rounded-xl border border-orange-300 px-4 py-3 text-sm font-semibold text-orange-700 hover:bg-orange-50 disabled:opacity-50"
             >
               Request changes
@@ -478,7 +512,7 @@ export default function AdminHostApplicationDetailsPage() {
             <button
               type="button"
               disabled={actionLoading || !reviewNote.trim()}
-              onClick={() => void handleReview("reject")}
+              onClick={() => setConfirmationAction("reject")}
               className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
             >
               <XCircle size={17} />
@@ -533,6 +567,109 @@ export default function AdminHostApplicationDetailsPage() {
             </div>
           </section>
         )}
+
+      {/* Stayse confirmation modal */}
+      {confirmationAction && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              !actionLoading
+            ) {
+              setConfirmationAction(null);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirmation-title"
+            aria-describedby="confirmation-description"
+            className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-2xl"
+          >
+            {(() => {
+              const config = confirmationConfig[confirmationAction];
+              const Icon = config.icon;
+
+              return (
+                <>
+                  <div className="mb-5 flex items-center gap-3">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-background">
+                      <Icon size={24} className="text-primary" />
+                    </div>
+
+                    <div>
+                      <h2
+                        id="confirmation-title"
+                        className="text-lg font-bold text-text"
+                      >
+                        {config.title}
+                      </h2>
+
+                      <p className="mt-1 text-xs text-text-secondary">
+                        Host application review
+                      </p>
+                    </div>
+                  </div>
+
+                  <p
+                    id="confirmation-description"
+                    className="text-sm leading-6 text-text-secondary"
+                  >
+                    {config.description}
+                  </p>
+
+                  {(confirmationAction === "reject" ||
+                    confirmationAction === "request-changes") && (
+                    <div className="mt-4 rounded-xl bg-background p-3">
+                      <p className="mb-1 text-xs font-semibold text-text">
+                        Review note
+                      </p>
+
+                      <p className="whitespace-pre-wrap text-sm text-text-secondary">
+                        {reviewNote}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                    <button
+                      type="button"
+                      disabled={actionLoading}
+                      onClick={() => setConfirmationAction(null)}
+                      className="rounded-xl border border-border px-5 py-3 text-sm font-semibold text-text transition hover:bg-background disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={actionLoading}
+                      onClick={() =>
+                        void handleReview(confirmationAction)
+                      }
+                      className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-60 ${config.buttonClass}`}
+                    >
+                      {actionLoading ? (
+                        <>
+                          <RefreshCw
+                            size={16}
+                            className="animate-spin"
+                          />
+                          Processing...
+                        </>
+                      ) : (
+                        config.buttonLabel
+                      )}
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

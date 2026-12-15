@@ -1,9 +1,8 @@
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Search,
-  MapPin,
   CalendarDays,
   Users,
   ChevronDown,
@@ -11,9 +10,11 @@ import {
   Minus,
   Plus,
 } from "lucide-react";
-import { destinations } from "../data/mockProperties";
+import type { DestinationSuggestion } from "../../../services/api/propertyApi";
+import { setDestinationSearchParams } from "../destinationSearchParams";
+import DestinationAutocomplete from "./DestinationAutocomplete";
 
-export default function SearchEditPanel() {
+export default function SearchEditPanel({ onClear }: { onClear: () => void }) {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [isEditing, setIsEditing] = useState(false);
@@ -21,6 +22,7 @@ export default function SearchEditPanel() {
   const [destination, setDestination] = useState(
     searchParams.get("destination") || ""
   );
+  const [selectedDestination, setSelectedDestination] = useState<DestinationSuggestion | null>(null);
   const [checkIn, setCheckIn] = useState(
     searchParams.get("checkIn") || ""
   );
@@ -28,21 +30,34 @@ export default function SearchEditPanel() {
     searchParams.get("checkOut") || ""
   );
   const [adults, setAdults] = useState(
-    Number(searchParams.get("adults") || 2)
+    Number(searchParams.get("adults") || 0)
   );
   const [children, setChildren] = useState(
     Number(searchParams.get("children") || 0)
   );
   const [error, setError] = useState("");
 
-  // Keep the editable fields in sync with browser back/forward navigation.
-  useEffect(() => {
+  // Map searches change the URL without changing the editable trip fields.
+  const trip = JSON.stringify([
+    searchParams.get("destination"),
+    searchParams.get("placeName"),
+    searchParams.get("placeBounds"),
+    searchParams.get("countryCode"),
+    searchParams.get("checkIn"),
+    searchParams.get("checkOut"),
+    searchParams.get("adults"),
+    searchParams.get("children"),
+  ]);
+  const [previousTrip, setPreviousTrip] = useState(trip);
+  if (previousTrip !== trip) {
+    setPreviousTrip(trip);
     setDestination(searchParams.get("destination") || "");
+    setSelectedDestination(null);
     setCheckIn(searchParams.get("checkIn") || "");
     setCheckOut(searchParams.get("checkOut") || "");
-    setAdults(Number(searchParams.get("adults") || 2));
+    setAdults(Number(searchParams.get("adults") || 0));
     setChildren(Number(searchParams.get("children") || 0));
-  }, [searchParams]);
+  }
 
   const today = (() => {
     const date = new Date();
@@ -68,80 +83,78 @@ export default function SearchEditPanel() {
     event.preventDefault();
     setError("");
 
-    if (!destination) {
-      setError("Please select a destination.");
-      return;
-    }
-
-    if (!checkIn || !checkOut) {
+    if (Boolean(checkIn) !== Boolean(checkOut)) {
       setError("Please select both dates.");
       return;
     }
 
-    if (checkIn < today) {
+    if (checkIn && checkIn < today) {
       setError("Check-in date cannot be in the past.");
       return;
     }
 
-    if (checkOut <= checkIn) {
+    if (checkIn && checkOut <= checkIn) {
       setError("Check-out must be after check-in.");
       return;
     }
 
-    if (totalGuests < 1 || totalGuests > 16) {
-      setError("Choose between 1 and 16 guests.");
+    if (totalGuests > 16 || (children > 0 && adults === 0)) {
+      setError("Choose up to 16 guests, including at least one adult when adding children.");
       return;
     }
 
     const updatedParams = new URLSearchParams(searchParams);
+    updatedParams.delete("page");
 
-    updatedParams.set("destination", destination);
-    updatedParams.set("checkIn", checkIn);
-    updatedParams.set("checkOut", checkOut);
-    updatedParams.set("adults", String(adults));
-    updatedParams.set("children", String(children));
+    setDestinationSearchParams(updatedParams, destination.trim(), selectedDestination);
+    for (const [key, value] of Object.entries({
+      checkIn, checkOut, adults: adults || "", children: children || "",
+    })) {
+      if (value) updatedParams.set(key, String(value));
+      else updatedParams.delete(key);
+    }
 
     setSearchParams(updatedParams);
     setIsEditing(false);
   };
 
+  const activeDestination = searchParams.get("destination");
+  const activeCheckIn = searchParams.get("checkIn");
+  const activeCheckOut = searchParams.get("checkOut");
+  const activeGuests = Number(searchParams.get("adults") || 0) + Number(searchParams.get("children") || 0);
+
   return (
-    <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-7">
-      {/* Compact search summary */}
-      <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-primary">
-            Explore stays
-          </p>
-
-          <h1 className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-white sm:text-3xl">
-            Stays in {destination || "your destination"}
+    <section aria-label="Search stays">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-extrabold text-text sm:text-3xl">
+            {activeDestination ? `Stays in ${activeDestination}` : "All stays"}
           </h1>
-
-          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-            Find your next comfortable stay with Stayse.
-          </p>
+          {(activeCheckIn && activeCheckOut || activeGuests > 0) && (
+            <p className="mt-1 text-sm text-text-secondary">
+              {[
+                activeCheckIn && activeCheckOut && `${formatDate(activeCheckIn)} – ${formatDate(activeCheckOut)}`,
+                activeGuests > 0 && `${activeGuests} ${activeGuests === 1 ? "guest" : "guests"}`,
+              ].filter(Boolean).join(" · ")}
+            </p>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800">
-            <p className="text-[10px] font-semibold uppercase text-slate-400">
-              Dates
-            </p>
-            <p className="mt-1 text-sm font-bold text-slate-800 dark:text-white">
-              {formatDate(checkIn)} – {formatDate(checkOut)}
-            </p>
-          </div>
-
-          <div className="rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800">
-            <p className="text-[10px] font-semibold uppercase text-slate-400">
-              Guests
-            </p>
-            <p className="mt-1 text-sm font-bold text-slate-800 dark:text-white">
-              {adults} adults, {children} children
-            </p>
-          </div>
-
+        <div className="flex flex-wrap items-center gap-3">
+          {(activeDestination || activeCheckIn || activeGuests > 0) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchParams({});
+                onClear();
+                setIsEditing(false);
+                setError("");
+              }}
+              className="text-sm font-semibold text-text-secondary underline underline-offset-4 hover:text-primary"
+            >
+              Clear search
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -149,11 +162,11 @@ export default function SearchEditPanel() {
               setIsEditing((value) => !value);
             }}
             aria-expanded={isEditing}
-            className="flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white transition hover:bg-primary-hover"
+            className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-5 py-3 text-sm font-bold text-text shadow-sm hover:border-primary"
           >
-            <Search size={16} />
-            Edit search
-            {isEditing ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            <Search size={16} className="text-primary" />
+            {activeDestination || activeCheckIn || activeGuests > 0 ? "Edit search" : "Search stays"}
+            {isEditing ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
           </button>
         </div>
       </div>
@@ -162,29 +175,24 @@ export default function SearchEditPanel() {
       {isEditing && (
         <form
           onSubmit={handleSubmit}
-          className="mt-6 border-t border-slate-100 pt-6 dark:border-slate-700"
+          className="mt-5 rounded-2xl border border-border bg-surface p-4 sm:p-5"
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            {/* Destination */}
-            <label className="block">
-              <span className="mb-2 flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
-                <MapPin size={15} className="text-primary" />
-                Destination
-              </span>
-
-              <select
-                value={destination}
-                onChange={(event) => setDestination(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-800 outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              >
-                <option value="">Choose destination</option>
-                {destinations.map((item) => (
-                  <option key={item.name} value={item.name}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <DestinationAutocomplete
+              compact
+              label="Destination"
+              value={destination}
+              onChange={(value) => {
+                setDestination(value);
+                setSelectedDestination(null);
+                setError("");
+              }}
+              onSelect={(suggestion) => {
+                setDestination(suggestion.label);
+                setSelectedDestination(suggestion);
+                setError("");
+              }}
+            />
 
             {/* Check-in */}
             <label className="block">
@@ -244,8 +252,8 @@ export default function SearchEditPanel() {
               <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
                 <button
                   type="button"
-                  disabled={adults <= 1}
-                  onClick={() => setAdults((value) => Math.max(1, value - 1))}
+                  disabled={adults <= (children > 0 ? 1 : 0)}
+                  onClick={() => setAdults((value) => Math.max(children > 0 ? 1 : 0, value - 1))}
                   className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 text-slate-700 disabled:opacity-30 dark:border-slate-600 dark:text-white"
                   aria-label="Remove adult"
                 >
@@ -295,7 +303,10 @@ export default function SearchEditPanel() {
                 <button
                   type="button"
                   disabled={totalGuests >= 16}
-                  onClick={() => setChildren((value) => value + 1)}
+                  onClick={() => {
+                    if (adults === 0) setAdults(1);
+                    setChildren((value) => value + 1);
+                  }}
                   className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 text-slate-700 disabled:opacity-30 dark:border-slate-600 dark:text-white"
                   aria-label="Add child"
                 >
@@ -316,9 +327,10 @@ export default function SearchEditPanel() {
               type="button"
               onClick={() => {
                 setDestination(searchParams.get("destination") || "");
+                setSelectedDestination(null);
                 setCheckIn(searchParams.get("checkIn") || "");
                 setCheckOut(searchParams.get("checkOut") || "");
-                setAdults(Number(searchParams.get("adults") || 2));
+                setAdults(Number(searchParams.get("adults") || 0));
                 setChildren(Number(searchParams.get("children") || 0));
                 setError("");
                 setIsEditing(false);
@@ -330,10 +342,10 @@ export default function SearchEditPanel() {
 
             <button
               type="submit"
-              className="flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-primary-hover"
+              className="flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover"
             >
               <Search size={16} />
-              Update search
+              Search stays
             </button>
           </div>
         </form>

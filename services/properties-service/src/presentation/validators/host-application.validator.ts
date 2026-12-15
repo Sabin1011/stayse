@@ -1,3 +1,4 @@
+import { HttpMessages } from "../../shared/http-messages.constants.js";
 import { z } from "zod";
 import { VerificationType } from "../../domain/enums/host-application.enum.js";
 
@@ -48,7 +49,7 @@ export const submitHostApplicationSchema = z
       context.addIssue({
         code: "custom",
         path: ["businessDetails"],
-        message: "Business details are required for business applications",
+        message: HttpMessages.BUSINESS_DETAILS_ARE_REQUIRED_FOR_BUSINESS_APPLICATIONS,
       });
     }
 
@@ -59,7 +60,7 @@ export const submitHostApplicationSchema = z
       context.addIssue({
         code: "custom",
         path: ["businessDetails"],
-        message: "Business details are not allowed for individual applications",
+        message: HttpMessages.BUSINESS_DETAILS_ARE_NOT_ALLOWED_FOR_INDIVIDUAL_APPLICATIONS,
       });
     }
   });

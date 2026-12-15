@@ -21,6 +21,8 @@ import {
   type ChangePasswordFormValues,
 } from "../validation/changePassword.schema";
 
+import PasswordRequirements from "../components/PasswordRequirements";
+
 function ChangePasswordPage() {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
@@ -30,6 +32,7 @@ function ChangePasswordPage() {
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<ChangePasswordFormValues>({
     resolver: zodResolver(changePasswordSchema),
@@ -39,6 +42,8 @@ function ChangePasswordPage() {
       confirmPassword: "",
     },
   });
+
+  const newPasswordValue = watch("newPassword");
 
   const onSubmit = async (data: ChangePasswordFormValues) => {
     setApiError(null);
@@ -128,6 +133,8 @@ function ChangePasswordPage() {
               {...register("newPassword")}
             />
           </FormField>
+
+          <PasswordRequirements password={newPasswordValue || ""} />
 
           <FormField
             label="Confirm new password"

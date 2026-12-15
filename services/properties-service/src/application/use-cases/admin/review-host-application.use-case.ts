@@ -1,6 +1,15 @@
+import type { HostApplication } from "../../../domain/entities/host-application.entity.js";
 
-import type { HostApplicationRepository } from "../../../application/interfaces/host-application.repository.js";
+import type { HostApplicationRepository } from "../../interfaces/host-application.repository.js";
 import type { HostRoleAssigner } from "../../interfaces/host-role-assigner.interface.js";
+
+import { HostApplicationStatus } from "../../../domain/enums/host-application.enum.js";
+
+import { HostAccount } from "../../../domain/entities/host-account.entity.js";
+
+import type { HostAccountRepository } from "../../interfaces/host-account.repository.js";
+
+import { HostAccountError } from "../../../domain/errors/host-account.error.js";
 
 export type HostApplicationReviewAction =
   | "START_REVIEW"
@@ -18,6 +27,7 @@ interface ReviewHostApplicationInput {
 export class ReviewHostApplicationUseCase {
   constructor(
     private readonly hostApplicationRepository: HostApplicationRepository,
+    private readonly hostAccountRepository: HostAccountRepository,
     private readonly hostRoleAssigner: HostRoleAssigner,
   ) {}
 
@@ -31,18 +41,21 @@ export class ReviewHostApplicationUseCase {
       return null;
     }
 
-    // An earlier approval may have succeeded in MongoDB
-    // while role assignment failed in Auth Service.
-    // Allow an admin to retry the role synchronization.
+    // An earlier approval may have persisted the application
+    // and Host Account while Auth Service role assignment failed.
+    // Re-running APPROVE safely completes the missing step.
     if (
       input.action === "APPROVE" &&
-      application.props.status === "APPROVED"
+      application.props.status === HostApplicationStatus.APPROVED
     ) {
+      const hostAccount =
+        await this.ensureHostAccount(application);
+
       await this.hostRoleAssigner.assignHostRole(
         application.props.hostId,
       );
 
-      return this.toResponse(application);
+      return this.toResponse(application, hostAccount.id);
     }
 
     switch (input.action) {
@@ -75,23 +88,78 @@ export class ReviewHostApplicationUseCase {
     const updatedApplication =
       await this.hostApplicationRepository.update(application);
 
-    // Assign the host role only after approval is persisted.
     if (input.action === "APPROVE") {
+      const hostAccount =
+        await this.ensureHostAccount(updatedApplication);
+
+      // Assign the role only after Host Account creation succeeds.
       await this.hostRoleAssigner.assignHostRole(
         updatedApplication.props.hostId,
+      );
+
+      return this.toResponse(
+        updatedApplication,
+        hostAccount.id,
       );
     }
 
     return this.toResponse(updatedApplication);
   }
 
-  private toResponse(application: Awaited<
-    ReturnType<HostApplicationRepository["findById"]>
-  > & {}) {
-    if (!application) {
-      return null;
+  private async ensureHostAccount(
+    application: HostApplication,
+  ): Promise<HostAccount> {
+    const applicationId = application.props.id;
+
+    if (!applicationId) {
+      throw new HostAccountError(
+        "Approved application must have an ID",
+      );
     }
 
+    const userId = application.props.hostId;
+
+    const existing =
+      await this.hostAccountRepository.findByUserId(userId);
+
+    if (existing) {
+      if (
+        existing.props.sourceApplicationId !== applicationId
+      ) {
+        throw new HostAccountError(
+          "This user already has a Host Account linked to another application",
+        );
+      }
+
+      return existing;
+    }
+
+    const newAccount =
+      HostAccount.createFromApprovedApplication(application);
+
+    try {
+      return await this.hostAccountRepository.create(newAccount);
+    } catch (error) {
+      // Handle concurrent approval requests. The unique index
+      // prevents duplicate accounts; retrieve the winning record.
+      const accountAfterRace =
+        await this.hostAccountRepository.findByUserId(userId);
+
+      if (
+        accountAfterRace &&
+        accountAfterRace.props.sourceApplicationId === applicationId
+      ) {
+        return accountAfterRace;
+      }
+
+      throw error;
+    }
+  }
+
+  private toResponse(
+    application: HostApplication,
+    hostAccountId: string | null = null,
+  ) {
     const props = application.props;
 
     return {
@@ -102,6 +170,7 @@ export class ReviewHostApplicationUseCase {
       applicationHistory: props.applicationHistory,
       submittedAt: props.submittedAt,
       updatedAt: props.updatedAt,
+      hostAccountId,
     };
   }
 }

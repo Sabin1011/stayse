@@ -1,7 +1,11 @@
 
 import { DomainError } from "../errors/domain-error.js";
 
-export type ChallengeType = "email_verification"  | "password_reset";
+export type ChallengeType =
+  | "email_verification"
+  | "password_reset"
+  | "email_change";
+
 
 export interface VerificationChallengeProps {
   id: string | null;
@@ -40,7 +44,7 @@ export class VerificationChallenge {
       );
     }
 
-    if (  
+    if (
         Number.isNaN(input.expiresAt.getTime()) ||
         input.expiresAt.getTime() <= Date.now()
     ) {

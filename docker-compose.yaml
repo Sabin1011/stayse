@@ -95,7 +95,7 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       PORT: 3001
-      MONGODB_URI: ${MONGODB_URI:?Set MONGODB_URI in .env}
+      MONGODB_URI: ${PROPERTY_MONGODB_URI:?Set PROPERTY_MONGODB_URI in .env}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in .env}
 
     volumes:
@@ -106,6 +106,57 @@ services:
     depends_on:
       mongodb:
         condition: service_healthy
+
+  booking-service:
+    env_file:
+      - .env
+    build:
+      context: .
+      dockerfile: services/booking-service/Dockerfile
+    container_name: stayse-booking-service
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3002
+      
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${BOOKING_DB_NAME:?Set BOOKING_DB_NAME in .env}
+      DB_USER: ${BOOKING_DB_USER:?Set BOOKING_DB_USER in .env}
+      DB_PASSWORD: ${BOOKING_DB_PASSWORD:?Set BOOKING_DB_PASSWORD in .env}
+      
+      PROPERTIES_SERVICE_URL: http://properties-service:3001
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in .env}
+      
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:?Set RAZORPAY_KEY_ID in .env}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:?Set RAZORPAY_KEY_SECRET in .env}
+    
+    depends_on:
+      postgres:
+        condition: service_healthy
+      properties-service:
+        condition: service_started
+
+  nominatim:
+    image: mediagis/nominatim:5.3
+    profiles: [geocoding]
+    restart: unless-stopped
+    shm_size: 256mb
+    environment:
+      PBF_URL: ${NOMINATIM_PBF_URL-https://download.geofabrik.de/asia/india/southern-zone-latest.osm.pbf}
+      PBF_PATH: ${NOMINATIM_PBF_PATH:-}
+      NOMINATIM_PASSWORD: ${NOMINATIM_PASSWORD:-}
+      IMPORT_STYLE: address
+      THREADS: 2
+      GUNICORN_WORKERS: 1
+      POSTGRES_SHARED_BUFFERS: 128MB
+      POSTGRES_MAINTENANCE_WORK_MEM: 256MB
+      POSTGRES_AUTOVACUUM_WORK_MEM: 64MB
+      POSTGRES_WORK_MEM: 8MB
+      POSTGRES_EFFECTIVE_CACHE_SIZE: 512MB
+    volumes:
+      - nominatim_data:/var/lib/postgresql/16/main
+      - ./.nominatim:/nominatim/input:ro
 
   nginx:
     image: nginx:alpine
@@ -122,6 +173,7 @@ services:
     depends_on:
       - auth-service
       - properties-service
+      - booking-service
 
 volumes:
   stayse_postgres_data:
@@ -130,3 +182,5 @@ volumes:
   stayse_mongodb_data:
     name: stayse_mongodb_data
   properties_documents:
+  nominatim_data:
+    name: ${NOMINATIM_DATA_VOLUME:-stayse_nominatim_data}

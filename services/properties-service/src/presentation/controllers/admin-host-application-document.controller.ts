@@ -1,4 +1,6 @@
 
+import { HttpMessages } from "../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 
 import type { GetAdminHostApplicationDocumentUseCase } from "../../application/use-cases/admin/get-admin-host-application-document.use-case.js";
@@ -23,9 +25,9 @@ export class AdminHostApplicationDocumentController {
       );
 
       if (!result) {
-        res.status(404).json({
+        res.status(HttpStatus.NOT_FOUND).json({
           success: false,
-          message: "Document not found",
+          message: HttpMessages.DOCUMENT_NOT_FOUND,
         });
         return;
       }

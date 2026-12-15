@@ -1,4 +1,6 @@
 
+import { HttpMessages } from "../../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 
 import type { UploadProfileImageUseCase } from "../../../application/use-cases/upload-profile-image.use-case.js";
@@ -20,8 +22,8 @@ export class UploadProfileImageController {
       };
 
       if (!req.file) {
-        res.status(400).json({
-          message: "Profile image is required",
+        res.status(HttpStatus.BAD_REQUEST).json({
+          message: HttpMessages.PROFILE_IMAGE_IS_REQUIRED,
         });
         return;
       }
@@ -31,8 +33,8 @@ export class UploadProfileImageController {
         file: req.file.buffer,
       });
 
-      res.status(200).json({
-        message: "Profile image uploaded successfully",
+      res.status(HttpStatus.OK).json({
+        message: HttpMessages.PROFILE_IMAGE_UPLOADED_SUCCESSFULLY,
         user,
       });
     } catch (error) {

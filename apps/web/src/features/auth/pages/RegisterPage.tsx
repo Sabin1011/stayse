@@ -27,6 +27,8 @@ import {
   getCurrentUser,
 } from "../../../services/api/authApi";
 
+import PasswordRequirements from "../components/PasswordRequirements";
+
 function RegisterPage() {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
@@ -37,6 +39,7 @@ function RegisterPage() {
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
@@ -49,15 +52,25 @@ function RegisterPage() {
     },
   });
 
-  // Complete authentication after Google sign-in.
+  const passwordValue = watch("password");
+
   const completeGoogleLogin = async (accessToken: string) => {
+    if (!accessToken) {
+      throw new Error("Authentication token was not received.");
+    }
+
     dispatch(setAccessToken(accessToken));
 
     try {
       const currentUserResponse = await getCurrentUser();
 
+      if (!currentUserResponse.user) {
+        throw new Error("Unable to retrieve your account details.");
+      }
+
       dispatch(setUser(currentUserResponse.user));
-      navigate("/");
+
+      navigate("/", { replace: true });
     } catch (error) {
       dispatch({ type: "auth/clearCredentials" });
       throw error;
@@ -72,7 +85,11 @@ function RegisterPage() {
     try {
       const response = await googleSignIn({ idToken });
 
-      await completeGoogleLogin(response.data.accessToken);
+      if (!response.success || !response.accessToken) {
+        throw new Error(response.message || "Google sign-in failed.");
+      }
+
+      await completeGoogleLogin(response.accessToken);
     } catch (error) {
       console.error("Google sign-in failed:", error);
 
@@ -86,6 +103,8 @@ function RegisterPage() {
             ? message
             : "Google sign-in failed. Please try again.",
         );
+      } else if (error instanceof Error) {
+        setApiError(error.message);
       } else {
         setApiError("Google sign-in failed. Please try again.");
       }
@@ -184,6 +203,8 @@ function RegisterPage() {
               {...register("password")}
             />
           </FormField>
+
+          <PasswordRequirements password={passwordValue || ""} />
 
           <FormField
             label="Confirm password"

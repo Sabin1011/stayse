@@ -1,4 +1,6 @@
 
+import { HttpMessages } from "../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 
 import type { AuthenticatedRequest } from "../types/authenticated-request.js";
@@ -58,8 +60,8 @@ export class AdminHostApplicationReviewController {
         typeof applicationId !== "string" ||
         !applicationId.trim()
       ) {
-        res.status(400).json({
-          message: "Invalid host application ID",
+        res.status(HttpStatus.BAD_REQUEST).json({
+          message: HttpMessages.INVALID_HOST_APPLICATION_ID,
         });
         return;
       }
@@ -68,8 +70,8 @@ export class AdminHostApplicationReviewController {
       const adminUserId = authenticatedRequest.auth?.userId;
 
       if (!adminUserId) {
-        res.status(401).json({
-          message: "Authentication is required",
+        res.status(HttpStatus.UNAUTHORIZED).json({
+          message: HttpMessages.AUTHENTICATION_IS_REQUIRED,
         });
         return;
       }
@@ -83,8 +85,8 @@ export class AdminHostApplicationReviewController {
         (action === "REJECT" || action === "REQUEST_CHANGES") &&
         !note
       ) {
-        res.status(400).json({
-          message: "A review note is required for this action",
+        res.status(HttpStatus.BAD_REQUEST).json({
+          message: HttpMessages.A_REVIEW_NOTE_IS_REQUIRED_FOR_THIS_ACTION,
         });
         return;
       }
@@ -97,14 +99,14 @@ export class AdminHostApplicationReviewController {
       });
 
       if (!result) {
-        res.status(404).json({
-          message: "Host application not found",
+        res.status(HttpStatus.NOT_FOUND).json({
+          message: HttpMessages.HOST_APPLICATION_NOT_FOUND,
         });
         return;
       }
 
-      res.status(200).json({
-        message: "Host application review updated successfully",
+      res.status(HttpStatus.OK).json({
+        message: HttpMessages.HOST_APPLICATION_REVIEW_UPDATED_SUCCESSFULLY,
         data: result,
       });
     } catch (error) {

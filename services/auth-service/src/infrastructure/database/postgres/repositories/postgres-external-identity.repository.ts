@@ -52,6 +52,30 @@ export class PostgresExternalIdentityRepository
     return row ? this.toDomain(row) : null;
   }
 
+  async findByUserId(
+  userId: string,
+  provider: "GOOGLE",
+): Promise<ExternalIdentity | null> {
+  const result = await this.pool.query<ExternalIdentityRow>(
+    `
+      SELECT
+        id,
+        user_id AS "userId",
+        provider_subject AS "providerUserId",
+        provider_email AS email
+      FROM external_identities
+      WHERE user_id = $1
+        AND provider = $2
+      LIMIT 1
+    `,
+    [userId, provider.toLowerCase()],
+  );
+
+  const row = result.rows[0];
+
+  return row ? this.toDomain(row) : null;
+}
+
   async create(
     data: CreateExternalIdentityData,
   ): Promise<ExternalIdentity> {

@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 import { GetHostApplicationByIdUseCase } from "../../application/use-cases/admin/get-host-application-by-id.use-case.js";
 
@@ -15,8 +17,8 @@ export class AdminHostApplicationDetailsController {
       const applicationId = req.params.id;
 
       if (typeof applicationId !== "string" || !applicationId.trim()) {
-        res.status(400).json({
-            message: "Invalid host application ID",
+        res.status(HttpStatus.BAD_REQUEST).json({
+            message: HttpMessages.INVALID_HOST_APPLICATION_ID,
         });
         return;
       }
@@ -24,14 +26,14 @@ export class AdminHostApplicationDetailsController {
         await this.getHostApplicationByIdUseCase.execute(applicationId);
 
       if (!application) {
-        res.status(404).json({
-          message: "Host application not found",
+        res.status(HttpStatus.NOT_FOUND).json({
+          message: HttpMessages.HOST_APPLICATION_NOT_FOUND,
         });
         return;
       }
 
-      res.status(200).json({
-        message: "Host application retrieved successfully",
+      res.status(HttpStatus.OK).json({
+        message: HttpMessages.HOST_APPLICATION_RETRIEVED_SUCCESSFULLY,
         data: application,
       });
     } catch (error) {

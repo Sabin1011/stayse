@@ -13,6 +13,9 @@
 
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --color-feature: var(--feature);
+  --color-feature-accent: var(--feature-accent);
   --color-accent: var(--accent);
 
   --color-text: var(--text);
@@ -23,6 +26,20 @@
   --color-warning: var(--warning);
   --color-error: var(--error);
   --color-info: var(--info);
+  --color-info-surface: var(--info-bg);
+
+  /* Use the same neutral grays across guest and dashboard pages. */
+  --color-slate-50: #FAFAFA;
+  --color-slate-100: #F3F3F5;
+  --color-slate-200: #E7E5E9;
+  --color-slate-300: #D5D1D8;
+  --color-slate-400: #AAA4AD;
+  --color-slate-500: #6C6670;
+  --color-slate-600: #56515A;
+  --color-slate-700: #403B44;
+  --color-slate-800: var(--neutral-800);
+  --color-slate-900: var(--neutral-900);
+  --color-slate-950: var(--neutral-950);
 
   --shadow-soft: var(--shadow-soft);
   --shadow-raised: var(--shadow-raised);
@@ -34,6 +51,15 @@
   --radius-lg: var(--radius-lg);
   --radius-xl: var(--radius-xl);
   --radius-2xl: var(--radius-2xl);
+}
+
+@utility page-wash {
+  background-image: var(--page-wash);
+  background-repeat: no-repeat;
+}
+
+@utility feature-wash {
+  background-image: var(--feature-wash);
 }
 
 * {
@@ -75,5 +101,5 @@ button:disabled {
 
 ::selection {
   background: var(--primary);
-  color: white;
+  color: var(--on-primary);
 }

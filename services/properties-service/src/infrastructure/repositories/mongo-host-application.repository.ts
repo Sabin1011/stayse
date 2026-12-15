@@ -136,6 +136,25 @@ export class MongoHostApplicationRepository
     );
   }
 
+  async getStatusCounts(): Promise<Record<HostApplicationStatus, number>> {
+    const groups = await HostApplicationModel.aggregate<{
+      _id: HostApplicationStatus;
+      count: number;
+    }>([
+      { $group: { _id: "$status", count: { $sum: 1 } } },
+    ]).exec();
+
+    return {
+      [HostApplicationStatus.DRAFT]: 0,
+      [HostApplicationStatus.SUBMITTED]: 0,
+      [HostApplicationStatus.UNDER_REVIEW]: 0,
+      [HostApplicationStatus.CHANGES_REQUESTED]: 0,
+      [HostApplicationStatus.APPROVED]: 0,
+      [HostApplicationStatus.REJECTED]: 0,
+      ...Object.fromEntries(groups.map(({ _id, count }) => [_id, count])),
+    };
+  }
+
   // Find applications with optional status filtering and pagination
   async findPaginated(
     page: number,

@@ -7,7 +7,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
-    "test": "tsx --test src/application/use-cases/submit-host-application.use-case.test.ts"
+    "test": "tsx --test src/application/use-cases/submit-host-application.use-case.test.ts src/domain/entities/property.entity.test.ts src/presentation/validators/property.validator.test.ts src/infrastructure/mappers/property.mapper.test.ts src/infrastructure/repositories/mongo-property.repository.test.ts"
   },
   "dependencies": {
     "cloudinary": "^2.11.0",

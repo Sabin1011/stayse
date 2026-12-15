@@ -1,4 +1,6 @@
 
+import { HttpMessages } from "../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../shared/http-status.enum.js";
 import type { Request, Response } from "express";
 
 import type {
@@ -67,9 +69,9 @@ export class HostApplicationController {
           ),
         );
 
-      res.status(201).json({
+      res.status(HttpStatus.CREATED).json({
         success: true,
-        message: "Host application submitted successfully",
+        message: HttpMessages.HOST_APPLICATION_SUBMITTED_SUCCESSFULLY,
         data: {
           applicationId: result.props.id,
           status: result.props.status,
@@ -99,9 +101,9 @@ export class HostApplicationController {
           ),
         );
 
-      res.status(200).json({
+      res.status(HttpStatus.OK).json({
         success: true,
-        message: "Host application updated and resubmitted successfully",
+        message: HttpMessages.HOST_APPLICATION_UPDATED_AND_RESUBMITTED_SUCCESSFULLY,
         data: {
           applicationId: result.props.id,
           status: result.props.status,
@@ -119,7 +121,7 @@ export class HostApplicationController {
       error instanceof ActiveHostApplicationExistsError ||
       error instanceof HostApplicationError
     ) {
-      res.status(409).json({
+      res.status(HttpStatus.CONFLICT).json({
         success: false,
         message: error.message,
       });
@@ -127,7 +129,7 @@ export class HostApplicationController {
     }
 
     if (error instanceof InvalidHostDocumentReferenceError) {
-      res.status(400).json({
+      res.status(HttpStatus.BAD_REQUEST).json({
         success: false,
         message: error.message,
       });
@@ -136,9 +138,9 @@ export class HostApplicationController {
 
     console.error("Host application request failed:", error);
 
-    res.status(500).json({
+    res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
       success: false,
-      message: "Unable to process host application request.",
+      message: HttpMessages.UNABLE_TO_PROCESS_HOST_APPLICATION_REQUEST,
     });
   }
 }

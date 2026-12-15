@@ -1,4 +1,6 @@
 
+import { HttpMessages } from "../../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../../shared/http-status.enum.js";
 import type { ErrorRequestHandler } from "express";
 import multer from "multer";
 
@@ -13,19 +15,31 @@ export const errorHandler: ErrorRequestHandler = (
   // Handle application errors
   if (error instanceof AppError) {
     const conflictErrors = new Set([
-      "EMAIL_ALREADY_EXISTS",
-    ]);
+  "EMAIL_ALREADY_EXISTS",
+]);
 
-    const tooManyRequestsErrors = new Set([
-      "OTP_RESEND_COOLDOWN",
-    ]);
+const notFoundErrors = new Set([
+  "USER_NOT_FOUND",
+]);
 
-    const statusCode = conflictErrors.has(error.code)
-      ? 409
-      : tooManyRequestsErrors.has(error.code)
-        ? 429
-        : 400;
+const tooManyRequestsErrors = new Set([
+  "OTP_RESEND_COOLDOWN",
+]);
 
+const forbiddenErrors = new Set([
+  "GOOGLE_EMAIL_CHANGE_NOT_ALLOWED",
+]);
+
+const statusCode = conflictErrors.has(error.code)
+  ? HttpStatus.CONFLICT
+  : notFoundErrors.has(error.code)
+    ? HttpStatus.NOT_FOUND
+    : tooManyRequestsErrors.has(error.code)
+      ? HttpStatus.TOO_MANY_REQUESTS
+      : forbiddenErrors.has(error.code)
+        ? HttpStatus.FORBIDDEN
+        : HttpStatus.BAD_REQUEST;
+        
     res.status(statusCode).json({
       error: {
         code: error.code,
@@ -38,16 +52,16 @@ export const errorHandler: ErrorRequestHandler = (
   // Handle Multer upload errors
   if (error instanceof multer.MulterError) {
     if (error.code === "LIMIT_FILE_SIZE") {
-      res.status(413).json({
+      res.status(HttpStatus.PAYLOAD_TOO_LARGE).json({
         error: {
           code: "FILE_TOO_LARGE",
-          message: "Image must not exceed 5 MB",
+          message: HttpMessages.IMAGE_MUST_NOT_EXCEED_5_MB,
         },
       });
       return;
     }
 
-    res.status(400).json({
+    res.status(HttpStatus.BAD_REQUEST).json({
       error: {
         code: "INVALID_FILE_UPLOAD",
         message: error.message,
@@ -61,7 +75,7 @@ export const errorHandler: ErrorRequestHandler = (
     error instanceof Error &&
     error.message === "Only JPEG, PNG and WebP images are allowed"
   ) {
-    res.status(400).json({
+    res.status(HttpStatus.BAD_REQUEST).json({
       error: {
         code: "INVALID_FILE_TYPE",
         message: error.message,
@@ -73,10 +87,10 @@ export const errorHandler: ErrorRequestHandler = (
   // Handle unexpected errors
   console.error("Unexpected request error:", error);
 
-  res.status(500).json({
+  res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
     error: {
       code: "INTERNAL_SERVER_ERROR",
-      message: "An unexpected error occurred",
+      message: HttpMessages.AN_UNEXPECTED_ERROR_OCCURRED,
     },
   });
 };

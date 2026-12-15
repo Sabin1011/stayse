@@ -1,5 +1,5 @@
-
 import { z } from "zod";
+import { passwordSchema } from "./password.schema.js";
 
 export const registerUserSchema = z.object({
   fullName: z
@@ -15,10 +15,7 @@ export const registerUserSchema = z.object({
     .max(255, "Email must not exceed 255 characters")
     .transform((email) => email.toLowerCase()),
 
-  password: z
-    .string()
-    .min(8, "Password must contain at least 8 characters")
-    .max(72, "Password must not exceed 72 characters"),
+  password: passwordSchema,
 });
 
 export type RegisterUserRequest = z.infer<typeof registerUserSchema>;

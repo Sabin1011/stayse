@@ -69,7 +69,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <main className="min-h-screen bg-background px-4 py-10 sm:px-6 lg:py-14">
+    <main className="min-h-screen bg-background page-wash px-4 py-10 sm:px-6 lg:py-14">
       <div className="mx-auto max-w-4xl">
 
         {/* Page heading */}
@@ -85,6 +85,34 @@ export default function ProfilePage() {
           <p className="mt-2 text-sm text-text-secondary">
             View and manage your personal account information.
           </p>
+
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-text-secondary">
+              Manage your email address and account security.
+            </p>
+
+            <div className="flex flex-col gap-3 sm:flex-row">
+            {!user?.isGoogleLinked ? (
+              <Button
+                variant="outline"
+                onClick={() => navigate("/account/profile/change-email")}
+              >
+                Change email
+              </Button>
+            ) : (
+              <p className="text-sm text-gray-500">
+                Your email is managed by Google and cannot be changed here.
+              </p>
+            )}
+
+              <Button
+                variant="outline"
+                onClick={() => navigate("/account/change-password")}
+              >
+                Change password
+              </Button>
+            </div>
+          </div>
         </div>
 
         {/* Profile overview */}

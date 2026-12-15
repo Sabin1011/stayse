@@ -1,11 +1,10 @@
+
 import { z } from "zod";
+import { passwordSchema } from "./password.schema";
 
 export const resetPasswordSchema = z
   .object({
-    newPassword: z
-      .string()
-      .min(8, "Password must contain at least 8 characters")
-      .max(72, "Password cannot exceed 72 characters"),
+    newPassword: passwordSchema,
 
     confirmPassword: z
       .string()

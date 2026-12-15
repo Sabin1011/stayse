@@ -87,12 +87,6 @@ body,
   box-shadow: var(--shadow-raised);
 }
 
-/* Text selection */
-::selection {
-  background: var(--primary);
-  color: #FFFFFF;
-}
-
 /* Reduced motion accessibility */
 @media (prefers-reduced-motion: reduce) {
   *,

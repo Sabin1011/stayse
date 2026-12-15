@@ -1,149 +1,193 @@
 import { createBrowserRouter } from "react-router-dom";
 
-import RegisterPage from "../../features/auth/pages/RegisterPage";
-import VerifyEmailPage from "../../features/auth/pages/VerifyEmailPage";
-import LoginPage from "../../features/auth/pages/LoginPage";
-import HomePage from "../../features/home/pages/HomePage";
+import RouteErrorPage from "../../components/feedback/RouteErrorPage";
 
+// Authentication and authorization guards
 import ProtectedRoute from "./ProtectedRoute";
+import GuestRoute from "./GuestRoute";
 import RoleBasedRoute from "./RoleBasedRoute";
 
-import ForgotPasswordPage from "../../features/auth/pages/ForgotPasswordPage";
-import VerifyResetOtpPage from "../../features/auth/pages/VerifyResetOtpPage";
-import ResetPasswordPage from "../../features/auth/pages/ResetPasswordPage";
-import ChangePasswordPage from "../../features/auth/pages/ChangePasswordPage";
-
-import SearchResultsPage from "../../features/home/pages/SearchResultsPage";
-
-import ProfilePage from "../../features/profile/pages/ProfilePage";
-import EditProfilePage from "../../features/profile/pages/EditProfilePage";
-import HostApplicationPage from "../../features/host-application/pages/HostApplicationPage";
-
+// Layouts
+import SiteLayout from "../../components/layout/SiteLayout";
 import HostLayout from "../../features/host/layout/HostLayout";
-import HostDashboardPage from "../../features/host/pages/HostDashboardPage";
-
-import AdminHostApplicationsPage from "../../features/admin/pages/AdminHostApplicationsPage";
-
 import AdminLayout from "../../features/admin/layout/AdminLayout";
 
-import AdminHostApplicationDetailsPage from "../../features/admin/pages/AdminHostApplicationDetailsPage";
+import {
+  RegisterPage,
+  VerifyEmailPage,
+  LoginPage,
+  ForgotPasswordPage,
+  VerifyResetOtpPage,
+  ResetPasswordPage,
+  HomePage,
+  SearchResultsPage,
+  StayDetailsPage,
+  ProfilePage,
+  EditProfilePage,
+  ChangePasswordPage,
+  ChangeEmailPage,
+  HostApplicationPage,
+  HostDashboardPage,
+  HostPropertiesPage,
+  HostPropertyFormPage,
+  HostBookingsPage,
+  HostBookingDetailsPage,
+  AdminDashboardPage,
+  AdminHostApplicationsPage,
+  AdminHostApplicationDetailsPage,
+  AdminPropertiesPage,
+  AdminPropertyDetailsPage,
+  BookingCheckoutPage,
+  MyTripsPage,
+  TripDetailsPage,
+} from "./lazyPages";
 
 export const router = createBrowserRouter([
+{
+  errorElement: <RouteErrorPage />,
+  children: [
+
   // Public routes
-  {
-    path: "/register",
-    element: <RegisterPage />,
-  },
-  {
-    path: "/verify-email",
-    element: <VerifyEmailPage />,
-  },
-  {
-    path: "/login",
-    element: <LoginPage />,
-  },
 
-  // Authenticated routes
-  {
-    element: <ProtectedRoute />,
-    children: [
-      {
-        path: "/account/profile",
-        element: <ProfilePage />,
-      },
-      {
-        path: "/account/profile/edit",
-        element: <EditProfilePage />,
-      },
-      {
-        path: "/account/change-password",
-        element: <ChangePasswordPage />,
-      },
+    {
+      element: <GuestRoute />,
+      children: [
+        {
+          path: "/register",
+          element: <RegisterPage />,
+        },
+        {
+          path: "/verify-email",
+          element: <VerifyEmailPage />,
+        },
+        {
+          path: "/login",
+          element: <LoginPage />,
+        },
+      ],
+    },
 
-      // Guest experience: accessible to guests and approved hosts
+
+      // Authenticated routes
       {
-        element: <RoleBasedRoute allowedRoles={["guest", "host"]} />,
+        element: <ProtectedRoute />,
         children: [
           {
-            path: "/",
-            element: <HomePage />,
-          },
-          {
-            path: "/search",
-            element: <SearchResultsPage />,
-          },
-        ],
-      },
-
-      // Guest host-application route
-      {
-        element: <RoleBasedRoute allowedRoles={["guest"]} />,
-        children: [
-          {
-            path: "/host-application",
-            element: <HostApplicationPage />,
-          },
-        ],
-      },
-
-
-      // Host routes
-      {
-        element: <RoleBasedRoute allowedRoles={["host"]} />,
-        children: [
-          {
-            element: <HostLayout />,
+            element: <SiteLayout />,
             children: [
+              { path: "/account/profile", element: <ProfilePage /> },
+              { path: "/account/profile/edit", element: <EditProfilePage /> },
+              { path: "/account/change-password", element: <ChangePasswordPage /> },
+              { path: "/account/profile/change-email", element: <ChangeEmailPage /> },
               {
-                path: "/host/dashboard",
-                element: <HostDashboardPage />,
+                element: <RoleBasedRoute allowedRoles={["guest", "host"]} />,
+                children: [
+                  { path: "/", element: <HomePage /> },
+                  { path: "/search", element: <SearchResultsPage /> },
+                  { path: "/stays/:propertyId", element: <StayDetailsPage /> },
+                ],
               },
               {
-                path: "/host/application",
-                element: <HostApplicationPage />,
+                element: <RoleBasedRoute allowedRoles={["guest"]} />,
+                children: [
+                  { path: "/host-application", element: <HostApplicationPage /> },
+                  { path: "/checkout", element: <BookingCheckoutPage /> },
+                  { path: "/trips", element: <MyTripsPage /> },
+                  { path: "/trips/:bookingId", element: <TripDetailsPage /> },
+                ],
               },
             ],
           },
-        ],
-      },
-      
-      // Admin routes
-      {
-        element: <RoleBasedRoute allowedRoles={["admin"]} />,
-        children: [
+
+          // Host routes
           {
-            element: <AdminLayout />,
+            element: <RoleBasedRoute allowedRoles={["host"]} />,
             children: [
               {
-                path: "/admin/dashboard",
-                element: <AdminHostApplicationsPage />,
-              },
-              {
-                path: "/admin/host-applications",
-                element: <AdminHostApplicationsPage />,
-              },
-              {
-                path: "/admin/host-applications/:applicationId",
-                element: <AdminHostApplicationDetailsPage />,
+                element: <HostLayout />,
+                children: [
+                  {
+                    path: "/host/dashboard",
+                    element: <HostDashboardPage />,
+                  },
+                  {
+                    path: "/host/application",
+                    element: <HostApplicationPage />,
+                  },
+                  {
+                    path: "/host/properties",
+                    element: <HostPropertiesPage />,
+                  },
+                  {
+                    path: "/host/properties/new",
+                    element: <HostPropertyFormPage />,
+                  },
+                  {
+                    path: "/host/properties/:propertyId/edit",
+                    element: <HostPropertyFormPage />,
+                  },
+                  {
+                    path: "/host/bookings",
+                    element: <HostBookingsPage />,
+                  },
+                  {
+                    path: "/host/bookings/:bookingId",
+                    element: <HostBookingDetailsPage />,
+                  },
+                ],
               },
             ],
           },
+
+          // Admin routes
+          {
+            element: <RoleBasedRoute allowedRoles={["admin"]} />,
+            children: [
+              {
+                element: <AdminLayout />,
+                children: [
+                  {
+                    path: "/admin/dashboard",
+                    element: <AdminDashboardPage />,
+                  },
+                  {
+                    path: "/admin/host-applications",
+                    element: <AdminHostApplicationsPage />,
+                  },
+                  {
+                    path: "/admin/host-applications/:applicationId",
+                    element: <AdminHostApplicationDetailsPage />,
+                  },
+                  {
+                    path: "/admin/properties",
+                    element: <AdminPropertiesPage />,
+                  },
+                  {
+                    path: "/admin/properties/:propertyId",
+                    element: <AdminPropertyDetailsPage />,
+                  },
+
+                ],
+              },
+            ],
+          },
+
+
         ],
       },
-
-
+      {
+        path: "/forgot-password",
+        element: <ForgotPasswordPage />,
+      },
+      {
+        path: "/verify-reset-otp",
+        element: <VerifyResetOtpPage />,
+      },
+      {
+        path: "/reset-password",
+        element: <ResetPasswordPage />,
+      },
     ],
   },
-  {
-    path: "/forgot-password",
-    element: <ForgotPasswordPage />,
-  },
-  {
-    path: "/verify-reset-otp",
-    element: <VerifyResetOtpPage />,
-  },
-  {
-    path: "/reset-password",
-    element: <ResetPasswordPage />,
-  },
 ]);
+  

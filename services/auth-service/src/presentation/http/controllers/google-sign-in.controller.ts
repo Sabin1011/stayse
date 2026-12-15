@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 
 import type { GoogleSignIn } from "../../../application/use-cases/google-sign-in.use-case.js";
@@ -19,9 +21,9 @@ export class GoogleSignInController {
       const { idToken } = req.body;
 
       if (typeof idToken !== "string" || !idToken.trim()) {
-        res.status(400).json({
+        res.status(HttpStatus.BAD_REQUEST).json({
           success: false,
-          message: "Google ID token is required",
+          message: HttpMessages.GOOGLE_ID_TOKEN_IS_REQUIRED,
         });
         return;
       }
@@ -42,9 +44,9 @@ export class GoogleSignInController {
         refreshCookieOptions,
       );
 
-      res.status(200).json({
+      res.status(HttpStatus.OK).json({
         success: true,
-        message: "Google sign-in successful",
+        message: HttpMessages.GOOGLE_SIGN_IN_SUCCESSFUL,
         accessToken: result.accessToken,
       });
     } catch (error) {

@@ -22,6 +22,7 @@ export default function SiteNavbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
 
+  const isGuest = user?.roles?.includes("guest") ?? false;
   const isHost = user?.roles?.includes("host") ?? false;
 
   const handleLogout = async () => {
@@ -42,24 +43,25 @@ export default function SiteNavbar() {
       <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8">
         <Link
           to="/"
+          onClick={() => setMenuOpen(false)}
           className="text-[27px] font-extrabold tracking-[-1.5px] text-primary"
         >
           stayse<span className="text-accent">.</span>
         </Link>
 
         <nav className="hidden items-center gap-8 text-sm font-semibold text-text-secondary md:flex">
-          <a href="#stays" className="transition hover:text-primary">
-            Explore stays
-          </a>
-          <a href="#destinations" className="transition hover:text-primary">
+          <Link to="/search" className="transition hover:text-primary">
+            Browse stays
+          </Link>
+          <Link to="/#destinations" className="transition hover:text-primary">
             Destinations
-          </a>
-          <a href="#why-stayse" className="transition hover:text-primary">
+          </Link>
+          <Link to="/#why-stayse" className="transition hover:text-primary">
             Why Stayse
-          </a>
+          </Link>
         </nav>
 
-        <div className="hidden items-center gap-3 sm:flex">
+        <div className="hidden items-center gap-3 md:flex">
           <button
             type="button"
             onClick={toggleTheme}
@@ -85,7 +87,7 @@ export default function SiteNavbar() {
               className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-2 shadow-sm transition hover:shadow-md"
             >
               <Menu size={17} className="text-text-secondary" />
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-white">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-on-primary">
                 <UserRound size={17} />
               </span>
             </button>
@@ -94,6 +96,12 @@ export default function SiteNavbar() {
               <p className="truncate px-3 py-2 text-xs text-text-secondary">
                 {user?.fullName || user?.email || "Your account"}
               </p>
+
+              {isGuest && (
+                <Link to="/trips" className="block rounded-xl px-3 py-2.5 text-sm hover:bg-surface-secondary">
+                  My Trips
+                </Link>
+              )}
 
               <Link
                 to="/account/profile"
@@ -145,21 +153,31 @@ export default function SiteNavbar() {
       {menuOpen && (
         <div className="border-t border-border bg-surface px-5 py-4 md:hidden">
           <nav className="flex flex-col gap-1 text-sm font-semibold">
-            <a
+            <Link
               onClick={() => setMenuOpen(false)}
-              href="#stays"
+              to="/search"
               className="rounded-xl px-3 py-3 hover:bg-surface-secondary"
             >
-              Explore stays
-            </a>
+              Browse stays
+            </Link>
 
-            <a
+            <Link
               onClick={() => setMenuOpen(false)}
-              href="#destinations"
+              to="/#destinations"
               className="rounded-xl px-3 py-3 hover:bg-surface-secondary"
             >
               Destinations
-            </a>
+            </Link>
+
+            {isGuest && (
+              <Link
+                to="/trips"
+                onClick={() => setMenuOpen(false)}
+                className="rounded-xl px-3 py-3 hover:bg-surface-secondary"
+              >
+                My Trips
+              </Link>
+            )}
 
             <Link
               to="/account/profile"

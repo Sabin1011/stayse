@@ -185,7 +185,7 @@ export default function EditProfilePage() {
     .join("");
 
   return (
-    <main className="min-h-screen bg-background px-4 py-10 sm:px-6 lg:py-14">
+    <main className="min-h-screen bg-background page-wash px-4 py-10 sm:px-6 lg:py-14">
       <div className="mx-auto max-w-3xl">
 
         <button
@@ -273,16 +273,31 @@ export default function EditProfilePage() {
               </FormField>
 
               <FormField label="Email address" name="email">
-                <input
-                  id="email"
-                  value={user.email}
-                  disabled
-                  className="w-full cursor-not-allowed rounded-xl border border-border bg-surface-secondary px-4 py-3 text-sm text-text-secondary"
-                />
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <input
+                    id="email"
+                    value={user.email}
+                    disabled
+                    className="w-full cursor-not-allowed rounded-xl border border-border bg-surface-secondary px-4 py-3 text-sm text-text-secondary"
+                  />
+
+                  {!user.isGoogleLinked && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isSaving}
+                      onClick={() => navigate("/account/profile/change-email")}
+                    >
+                      Change email
+                    </Button>
+                  )}
+                </div>
               </FormField>
 
               <p className="text-xs text-text-secondary">
-                Email address changes are currently unavailable.
+                {user.isGoogleLinked
+                  ? "Your email is managed by Google and cannot be changed here."
+                  : "To protect your account, your new email address must be verified before it replaces your current email address."}
               </p>
             </section>
 

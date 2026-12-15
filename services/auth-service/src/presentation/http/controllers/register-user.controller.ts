@@ -1,3 +1,5 @@
+import { HttpMessages } from "../../../shared/http-messages.constants.js";
+import { HttpStatus } from "../../../shared/http-status.enum.js";
 import type { Request, Response, NextFunction } from "express";
 
 import type {RegisterUser} from "../../../application/use-cases/register-user.use-case.js";
@@ -14,8 +16,8 @@ export class RegisterUserController {
         const validation = registerUserSchema.safeParse(req.body);
 
         if(!validation.success) {
-            res.status(400).json({
-                message:"validation failed",
+            res.status(HttpStatus.BAD_REQUEST).json({
+                message: HttpMessages.REGISTRATION_VALIDATION_FAILED,
                 errors: validation.error.issues.map((issue)=> ({
                     field: issue.path.join("."),
                     message: issue.message,
@@ -27,8 +29,8 @@ export class RegisterUserController {
         try{
             const user = await this.registerUser.execute(validation.data);
 
-            res.status(201).json({
-                message: "Registration successful",
+            res.status(HttpStatus.CREATED).json({
+                message: HttpMessages.REGISTRATION_SUCCESSFUL,
                 user: {
                     id: user.id,
                     fullName: user.fullName, 
