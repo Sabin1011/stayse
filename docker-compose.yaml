@@ -158,6 +158,38 @@ services:
       - nominatim_data:/var/lib/postgresql/16/main
       - ./.nominatim:/nominatim/input:ro
 
+  rabbitmq:
+    image: rabbitmq:4.4.1-management
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: stayse_admin
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_ADMIN_PASSWORD:?Set RABBITMQ_ADMIN_PASSWORD in .env}
+      RABBITMQ_DEFAULT_VHOST: stayse
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 8s
+      retries: 6
+      start_period: 20s
+
+  rabbitmq-setup:
+    image: node:22-bookworm-slim
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      RABBITMQ_ADMIN_PASSWORD: ${RABBITMQ_ADMIN_PASSWORD}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+    volumes:
+      - ./infrastructure/rabbitmq/setup.mjs:/setup.mjs:ro
+    command: ["node", "/setup.mjs"]
+
   redis:
     image: redis:7.4-alpine
     restart: unless-stopped
@@ -202,6 +234,8 @@ services:
 
   communication-service:
     depends_on:
+      rabbitmq-setup:
+        condition: service_completed_successfully
       redis:
         condition: service_started
       communication-db-setup:
@@ -209,6 +243,8 @@ services:
     environment:
       DB_HOST: postgres
       DB_PORT: 5432
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
@@ -245,6 +281,7 @@ services:
       - communication-service
 
 volumes:
+  rabbitmq_data:
   stayse_postgres_data:
     external: true
     name: stayse_staywise_postgres_data

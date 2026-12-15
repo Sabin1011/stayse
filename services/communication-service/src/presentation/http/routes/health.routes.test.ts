@@ -6,7 +6,7 @@ import { createApp } from "../../../app.js";
 
 test("communication HTTP API", async (t) => {
   let ready = true;
-  const server = createServer(createApp(async () => ready, () => false));
+  const server = createServer(createApp(async () => ready, () => false, () => false));
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => {
@@ -20,14 +20,14 @@ test("communication HTTP API", async (t) => {
   await t.test("reports readiness after startup", async () => {
     const response = await fetch(base + "/health/ready");
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { status: "ready", service, cache: "unavailable" });
+    assert.deepEqual(await response.json(), { status: "ready", service, cache: "unavailable", broker: "unavailable" });
   });
 
   await t.test("stays live while reporting unavailable", async () => {
     ready = false;
     const response = await fetch(base + "/health/ready");
     assert.equal(response.status, 503);
-    assert.deepEqual(await response.json(), { status: "not_ready", service, cache: "unavailable" });
+    assert.deepEqual(await response.json(), { status: "not_ready", service, cache: "unavailable", broker: "unavailable" });
     const live = await fetch(base + "/health");
     assert.equal(live.status, 200);
     assert.deepEqual(await live.json(), { status: "ok", service });
