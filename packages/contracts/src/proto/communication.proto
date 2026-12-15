@@ -1,0 +1,9 @@
+syntax = "proto3";
+package stayse.communication.v1;
+
+import "auth.proto";
+import "properties.proto";
+
+service CommunicationService {
+  rpc GetHostProfile (stayse.properties.v1.PropertyRequest) returns (stayse.auth.v1.UserProfile);
+}

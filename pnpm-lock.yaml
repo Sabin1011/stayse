@@ -120,6 +120,9 @@ importers:
 
   services/auth-service:
     dependencies:
+      '@grpc/grpc-js':
+        specifier: ^1.14.0
+        version: 1.14.7
       '@stayse/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -233,6 +236,9 @@ importers:
 
   services/communication-service:
     dependencies:
+      '@grpc/grpc-js':
+        specifier: ^1.14.0
+        version: 1.14.7
       '@stayse/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -276,6 +282,9 @@ importers:
 
   services/properties-service:
     dependencies:
+      '@grpc/grpc-js':
+        specifier: ^1.14.0
+        version: 1.14.7
       '@stayse/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

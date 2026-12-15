@@ -1,3 +1,6 @@
+import { listenGrpc, shutdownGrpc } from "@stayse/contracts/grpc";
+import { createCommunicationServer } from "./presentation/grpc/communication.grpc-controller.js";
+import { createDirectory } from "./infrastructure/di/container.js";
 import { createServer } from "node:http";
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
@@ -13,6 +16,15 @@ const cache = new RedisCache({
   port: env.REDIS_PORT,
   password: env.REDIS_PASSWORD,
 });
+
+const directory = createDirectory({
+  authAddress: env.AUTH_GRPC_ADDRESS,
+  propertiesAddress: env.PROPERTIES_GRPC_ADDRESS,
+  token: env.GRPC_SERVICE_TOKEN,
+}, cache);
+
+const grpc = createCommunicationServer(directory.getHostProfile, env.GRPC_SERVICE_TOKEN);
+await listenGrpc(grpc, env.GRPC_PORT);
 
 let shuttingDown = false;
 const server = createServer(createApp(
@@ -35,8 +47,10 @@ function shutdown() {
   }, 8000);
   timeout.unref();
 
+  const draining = shutdownGrpc(grpc);
   server.close(async () => {
-    await broker.close();
+    await Promise.all([draining, broker.close()]);
+    directory.close();
     cache.close();
     await postgresPool.end();
     clearTimeout(timeout);

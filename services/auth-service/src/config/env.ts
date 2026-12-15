@@ -2,6 +2,8 @@ import "dotenv/config";
 import { z } from "zod";
 
 const envSchema = z.object({
+  GRPC_PORT: z.coerce.number().int().min(1).max(65535).default(50051),
+  GRPC_SERVICE_TOKEN: z.string().min(32),
   PORT: z.coerce.number().default(3000),
 
   DB_HOST: z.string().min(1),

@@ -42,3 +42,22 @@ Preserve field numbers and reserve deleted numbers in future revisions.
 Use calendar dates for stays and integer currency minor units for amounts.
 The Properties gRPC adapter must convert existing major-unit HTTP prices
 once at the boundary. Keep values within JavaScript's safe integer range.
+
+## Internal host lookup
+
+Set the same `GRPC_SERVICE_TOKEN` in Auth, Properties and Communication.
+Generate it with `openssl rand -hex 32`. These servers use plaintext gRPC
+on the private Compose network. Keep the ports private and use encrypted
+transport across untrusted networks.
+
+Call `stayse.communication.v1.CommunicationService/GetHostProfile` at
+`communication-service:50053` with a `propertyId` and the metadata header
+`authorization: Bearer <token>`. Communication checks the published listing
+with Properties on port 50052 on every request. It loads the host's public
+profile from Auth on port 50051 and caches it in Redis for 15 minutes.
+Profile changes and account suspensions can take that long to appear.
+Contact details are excluded.
+
+After building contracts, run `pnpm --filter communication-service test:grpc`
+with local Redis running and the root `.env` configured. The test starts
+three loopback servers with repository fixtures and uses a unique cache key.

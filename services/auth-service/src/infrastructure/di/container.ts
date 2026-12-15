@@ -1,3 +1,4 @@
+import { createUserServer } from "../../presentation/grpc/user.grpc-controller.js";
 import { RegisterUser } from "../../application/use-cases/register-user.use-case.js";
 import { SendEmailVerificationOtp } from "../../application/use-cases/send-email-verification-otp.use-case.js";
 
@@ -68,6 +69,7 @@ import { RequestEmailChangeOtpController } from "../../presentation/http/control
 import { VerifyEmailChangeOtpController } from "../../presentation/http/controllers/verify-email-change-otp.controller.js";
 
 const userRepository = new PostgresUserRepository(postgresPool);
+export const createAuthGrpc = (token: string) => createUserServer(userRepository, token);
 
 const externalIdentityRepository =
   new PostgresExternalIdentityRepository(postgresPool);
