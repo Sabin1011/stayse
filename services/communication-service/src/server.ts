@@ -1,9 +1,10 @@
 import { createServer } from "node:http";
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
+import { databaseReady, postgresPool } from "./infrastructure/database/postgres/pool.js";
 
 let shuttingDown = false;
-const server = createServer(createApp(() => !shuttingDown));
+const server = createServer(createApp(async () => !shuttingDown && databaseReady()));
 
 server.listen(env.PORT, "0.0.0.0", () => {
   console.log(`Communication service listening on port ${env.PORT}`);
@@ -19,7 +20,8 @@ function shutdown() {
   }, 8000);
   timeout.unref();
 
-  server.close(() => {
+  server.close(async () => {
+    await postgresPool.end();
     clearTimeout(timeout);
     console.log("Communication service stopped");
   });

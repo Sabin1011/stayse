@@ -6,7 +6,7 @@ import { createApp } from "../../../app.js";
 
 test("communication HTTP API", async (t) => {
   let ready = true;
-  const server = createServer(createApp(() => ready));
+  const server = createServer(createApp(async () => ready));
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => {

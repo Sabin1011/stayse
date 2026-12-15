@@ -158,7 +158,31 @@ services:
       - nominatim_data:/var/lib/postgresql/16/main
       - ./.nominatim:/nominatim/input:ro
 
+  communication-db-setup:
+    image: postgres:17
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: ${COMMUNICATION_DB_ADMIN:-${POSTGRES_USER}}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: postgres
+      COMMUNICATION_DB_PASSWORD: ${COMMUNICATION_DB_PASSWORD:?Set COMMUNICATION_DB_PASSWORD in .env}
+    volumes:
+      - ./services/communication-service/database:/setup:ro
+    command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/setup/setup.sql"]
+
   communication-service:
+    depends_on:
+      communication-db-setup:
+        condition: service_completed_successfully
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: stayse_communication
+      DB_USER: communication_user
+      DB_PASSWORD: ${COMMUNICATION_DB_PASSWORD:?Set COMMUNICATION_DB_PASSWORD in .env}
     build:
       context: .
       dockerfile: services/communication-service/Dockerfile
