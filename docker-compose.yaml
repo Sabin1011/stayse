@@ -158,6 +158,18 @@ services:
       - nominatim_data:/var/lib/postgresql/16/main
       - ./.nominatim:/nominatim/input:ro
 
+  communication-service:
+    build:
+      context: .
+      dockerfile: services/communication-service/Dockerfile
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/health/ready').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
   nginx:
     image: nginx:alpine
     container_name: stayse-nginx
@@ -174,6 +186,7 @@ services:
       - auth-service
       - properties-service
       - booking-service
+      - communication-service
 
 volumes:
   stayse_postgres_data:
