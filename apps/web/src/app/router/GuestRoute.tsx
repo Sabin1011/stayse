@@ -14,7 +14,8 @@ export default function GuestRoute() {
 
   // An authenticated user should not access guest-only pages.
   if (accessToken && user) {
-    return <Navigate to="/" replace />;
+    const destination = user.roles.includes("admin") ? "/admin/dashboard" : "/";
+    return <Navigate to={destination} replace />;
   }
 
   return <Outlet />;

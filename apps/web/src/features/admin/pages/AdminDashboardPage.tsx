@@ -2,25 +2,19 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Building2, FileCheck2, RefreshCw } from "lucide-react";
 
+import Badge from "../../../components/ui/Badge";
+import { applicationStatuses, propertyStatuses } from "../reviewStatuses";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
 import PageHeader from "../../../components/ui/PageHeader";
 import { getAdminDashboard, type AdminDashboardSummary } from "../../../services/api/adminDashboardApi";
 
-const applicationStatuses = [
-  { status: "SUBMITTED", label: "Submitted" },
-  { status: "UNDER_REVIEW", label: "Under review" },
-  { status: "CHANGES_REQUESTED", label: "Changes requested" },
-  { status: "APPROVED", label: "Approved" },
-  { status: "REJECTED", label: "Rejected" },
-  { status: "DRAFT", label: "Draft" },
+const applicationRows = [
+  "SUBMITTED", "UNDER_REVIEW", "CHANGES_REQUESTED", "APPROVED", "REJECTED", "DRAFT",
 ] as const;
 
-const propertyStatuses = [
-  { status: "PENDING_REVIEW", label: "Pending review" },
-  { status: "CHANGES_REQUESTED", label: "Changes requested" },
-  { status: "PUBLISHED", label: "Approved" },
-  { status: "REJECTED", label: "Rejected" },
+const propertyRows = [
+  "PENDING_REVIEW", "CHANGES_REQUESTED", "PUBLISHED", "REJECTED",
 ] as const;
 
 export default function AdminDashboardPage() {
@@ -50,8 +44,8 @@ export default function AdminDashboardPage() {
       href: "/admin/host-applications",
       count: summary.hostApplications.SUBMITTED + summary.hostApplications.UNDER_REVIEW,
       countLabel: "Awaiting review",
-      rows: applicationStatuses.map(({ status, label }) => ({
-        status, label, count: summary.hostApplications[status],
+      rows: applicationRows.map((status) => ({
+        status, ...applicationStatuses[status], count: summary.hostApplications[status],
       })),
     },
     {
@@ -60,8 +54,8 @@ export default function AdminDashboardPage() {
       href: "/admin/properties",
       count: summary.propertyReviews.PENDING_REVIEW,
       countLabel: "Pending review",
-      rows: propertyStatuses.map(({ status, label }) => ({
-        status, label, count: summary.propertyReviews[status],
+      rows: propertyRows.map((status) => ({
+        status, ...propertyStatuses[status], count: summary.propertyReviews[status],
       })),
     },
   ] : [];
@@ -89,7 +83,7 @@ export default function AdminDashboardPage() {
           <Button variant="outline" className="mt-4" onClick={refresh}>Try again</Button>
         </Card>
       ) : (
-        <div className="grid items-start gap-5 md:grid-cols-2">
+        <div className="grid items-start gap-6 md:grid-cols-2">
           {queues.map(({ title, icon: Icon, href, count, countLabel, rows }) => (
             <Card key={href}>
               <div className="flex items-center justify-between gap-3">
@@ -108,8 +102,8 @@ export default function AdminDashboardPage() {
                   <ArrowUpRight size={16} aria-hidden="true" />
                 </Link>
               </div>
-              <p className="mt-5 text-sm text-text-secondary">{countLabel}</p>
-              <p className="mt-1 text-3xl font-bold tabular-nums text-text">{count}</p>
+              <p className="mt-6 text-sm font-medium text-text-secondary">{countLabel}</p>
+              <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-text">{count}</p>
               <ul className="mt-5 divide-y divide-border border-t border-border">
                 {rows.map((row) => (
                   <li key={row.status}>
@@ -117,7 +111,7 @@ export default function AdminDashboardPage() {
                       to={`${href}?status=${row.status}`}
                       className="flex items-center justify-between gap-4 py-3 text-sm text-text-secondary hover:text-primary"
                     >
-                      {row.label}
+                      <Badge variant={row.variant}>{row.label}</Badge>
                       <span className="font-semibold tabular-nums text-text">{row.count}</span>
                     </Link>
                   </li>

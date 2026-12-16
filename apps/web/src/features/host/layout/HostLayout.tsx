@@ -15,7 +15,7 @@ export default function HostLayout() {
       homePath="/host/dashboard"
       navigation={navigation}
       primaryAction={{ label: "Add property", path: "/host/properties/new", icon: <Plus size={17} /> }}
-      footerLink={{ label: "Browse as guest", path: "/" }}
+      footerLink={{ label: "Switch to guest", path: "/" }}
     />
   );
 }

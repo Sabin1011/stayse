@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ArrowUpRight, FileCheck2, RefreshCw } from "lucide-react";
 
+import { applicationStatuses as statuses } from "../reviewStatuses";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
@@ -13,15 +14,6 @@ import {
   type AdminHostApplicationsResponse,
 } from "../../../services/api/adminHostApplicationApi";
 import type { HostApplicationStatus } from "../../host-application/types/hostApplication.types";
-
-const statuses = {
-  SUBMITTED: { label: "Submitted", variant: "info" },
-  UNDER_REVIEW: { label: "Under review", variant: "warning" },
-  CHANGES_REQUESTED: { label: "Changes requested", variant: "warning" },
-  APPROVED: { label: "Approved", variant: "success" },
-  REJECTED: { label: "Rejected", variant: "error" },
-  DRAFT: { label: "Draft", variant: "neutral" },
-} as const satisfies Record<HostApplicationStatus, { label: string; variant: string }>;
 
 const filters = [
   { value: "", label: "All statuses" },
@@ -81,7 +73,7 @@ export default function AdminHostApplicationsPage() {
               variant={(status ?? "") === value ? "primary" : "outline"}
               aria-pressed={(status ?? "") === value}
               onClick={() => update({ status: value || null, page: null }, { preventScrollReset: true })}
-           >
+            >
               {label}
             </Button>
           ))}
@@ -90,14 +82,18 @@ export default function AdminHostApplicationsPage() {
 
       <section aria-label="Application queue">
         {!current ? (
-          <p role="status" className="rounded-2xl border border-border bg-surface px-5 py-10 text-center text-sm text-text-secondary">Loading applications…</p>
+          <Card className="text-center text-sm text-text-secondary">
+            <p role="status">Loading applications…</p>
+          </Card>
         ) : current.error ? (
-          <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
+          <Card className="space-y-4">
             <p role="alert" className="text-sm text-error">Unable to load host applications.</p>
             <Button variant="outline" onClick={refresh}>Try again</Button>
-          </div>
+          </Card>
         ) : !data?.data.length ? (
-          <p className="rounded-2xl border border-border bg-surface px-5 py-10 text-center text-sm text-text-secondary">No applications match this status.</p>
+          <Card className="text-center text-sm text-text-secondary">
+            <p>No applications match this status.</p>
+          </Card>
         ) : (
           <ul className="space-y-4">
             {data.data.map((application) => {

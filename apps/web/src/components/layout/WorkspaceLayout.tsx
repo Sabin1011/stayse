@@ -54,6 +54,7 @@ export default function WorkspaceLayout(props: Omit<DashboardSidebarProps, "onNa
         <DashboardHeader
           title={title}
           section={section}
+          modeLink={props.footerLink}
           userName={user?.fullName}
           onMenuClick={() => dialog.current?.showModal()}
           onLogout={() => void handleLogout()}
