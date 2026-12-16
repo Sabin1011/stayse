@@ -1,9 +1,11 @@
-import { Navigate, Outlet } from "react-router-dom";
+import LoginDialog from "../../features/auth/components/LoginDialog";
+import { useNavigate, Outlet } from "react-router-dom";
 
 import { useAppSelector } from "../store/hooks";
 
 export default function ProtectedRoute() {
-  const { accessToken, isInitialized } = useAppSelector(
+  const navigate = useNavigate();
+  const { accessToken, user, isInitialized } = useAppSelector(
     (state) => state.auth
   );
 
@@ -12,9 +14,8 @@ export default function ProtectedRoute() {
     return <div>Checking authentication...</div>;
   }
 
-  // Redirect unauthenticated users to login.
-  if (!accessToken) {
-    return <Navigate to="/login" replace />;
+  if (!accessToken || !user) {
+    return <LoginDialog onDismiss={() => navigate("/", { replace: true })} />;
   }
 
   // Allow authenticated users to access the requested page.

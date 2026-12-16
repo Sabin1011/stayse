@@ -27,7 +27,7 @@ import {
   getCurrentUser,
 } from "../../../services/api/authApi";
 
-function LoginPage() {
+function LoginPage({ modal = false, onSuccess }: { modal?: boolean; onSuccess?: () => void }) {
   const dispatch = useAppDispatch();
   const location = useLocation();
 
@@ -48,7 +48,7 @@ function LoginPage() {
     },
   });
 
-  const completeLogin = async (accessToken: string) => {
+  const completeLogin = useCallback(async (accessToken: string) => {
     if (!accessToken) {
       throw new Error("Authentication token was not received.");
     }
@@ -68,7 +68,8 @@ function LoginPage() {
       dispatch(setAccessToken(""));
       throw error;
     }
-  };
+    onSuccess?.();
+  }, [dispatch, onSuccess]);
 
   const onSubmit = async (data: LoginFormValues) => {
     setApiError(null);
@@ -128,17 +129,13 @@ function LoginPage() {
     } finally {
       setIsGoogleLoading(false);
     }
-  }, []);
+  }, [completeLogin]);
 
   const handleGoogleError = useCallback((message: string) => {
     setApiError(message);
   }, []);
 
-  return (
-    <AuthLayout
-      title="Welcome back"
-      description="Sign in to continue your Stayse journey."
-    >
+  const form = (
       <Card className="space-y-5">
         {successMessage && (
           <p
@@ -238,6 +235,16 @@ function LoginPage() {
           </Link>
         </p>
       </Card>
+  );
+
+  if (modal) return form;
+
+  return (
+    <AuthLayout
+      title="Welcome back"
+      description="Sign in to continue your Stayse journey."
+    >
+      {form}
     </AuthLayout>
   );
 }

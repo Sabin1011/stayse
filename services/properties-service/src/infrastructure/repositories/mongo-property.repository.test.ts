@@ -9,6 +9,8 @@ import mongoose from "mongoose";
 import { ReviewPropertyUseCase } from "../../application/use-cases/admin/review-property.use-case.js";
 import { UpdatePropertyUseCase } from "../../application/use-cases/host/update-property.use-case.js";
 import { MongoPropertyRepository } from "./mongo-property.repository.js";
+import { MongoFavoriteRepository } from "./mongo-favorite.repository.js";
+import { FavoritesUseCase } from "../../application/use-cases/favorites.use-case.js";
 import { Property } from "../../domain/entities/property.entity.js";
 import type { PropertyProps } from "../../domain/entities/property.entity.js";
 import { PropertyStatus } from "../../domain/enums/property-status.enum.js";
@@ -544,4 +546,30 @@ test("Mongo Property Repository Integration", async (t) => {
     assert.equal(deleted, false);
     assert.ok(await repository.findById(created.props.id!));
   });
+});
+
+test("favorites are unique, private, newest first and limited to published stays", async (t) => {
+  const hostId = newHostId("favorites");
+  const viewer = `${runId}-viewer`;
+  const favorites = new FavoritesUseCase(new MongoFavoriteRepository(), repository);
+  t.after(async () => {
+    await mongoose.connection.collection<{ _id: string }>("favorites").deleteOne({ _id: viewer });
+  });
+
+  const first = await repository.create(createProperty(hostId, { status: PropertyStatus.PUBLISHED }));
+  const second = await repository.create(createProperty(hostId, { status: PropertyStatus.PUBLISHED }));
+  const draft = await repository.create(createProperty(hostId));
+  const firstId = first.props.id!;
+  const secondId = second.props.id!;
+  assert.equal(await favorites.add(viewer, draft.props.id!), false);
+  assert.equal(await favorites.add(viewer, firstId), true);
+  await favorites.add(viewer, firstId);
+  await favorites.add(viewer, secondId);
+  assert.deepEqual((await favorites.list(viewer)).map(({ props }) => props.id), [secondId, firstId]);
+  assert.deepEqual(await favorites.list(hostId), []);
+  await favorites.remove(hostId, firstId);
+  await favorites.remove(viewer, secondId);
+  assert.deepEqual((await favorites.list(viewer)).map(({ props }) => props.id), [firstId]);
+  await favorites.remove(viewer, firstId);
+  assert.deepEqual(await favorites.list(viewer), []);
 });

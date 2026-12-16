@@ -19,6 +19,7 @@ import {
   ForgotPasswordPage,
   VerifyResetOtpPage,
   ResetPasswordPage,
+  FavoritesPage,
   HomePage,
   SearchResultsPage,
   StayDetailsPage,
@@ -68,6 +69,15 @@ export const router = createBrowserRouter([
     },
 
 
+    {
+      element: <SiteLayout />,
+      children: [
+        { path: "/", element: <HomePage /> },
+        { path: "/search", element: <SearchResultsPage /> },
+        { path: "/stays/:propertyId", element: <StayDetailsPage /> },
+      ],
+    },
+
       // Authenticated routes
       {
         element: <ProtectedRoute />,
@@ -75,18 +85,11 @@ export const router = createBrowserRouter([
           {
             element: <SiteLayout />,
             children: [
+              { path: "/favorites", element: <FavoritesPage /> },
               { path: "/account/profile", element: <ProfilePage /> },
               { path: "/account/profile/edit", element: <EditProfilePage /> },
               { path: "/account/change-password", element: <ChangePasswordPage /> },
               { path: "/account/profile/change-email", element: <ChangeEmailPage /> },
-              {
-                element: <RoleBasedRoute allowedRoles={["guest", "host"]} />,
-                children: [
-                  { path: "/", element: <HomePage /> },
-                  { path: "/search", element: <SearchResultsPage /> },
-                  { path: "/stays/:propertyId", element: <StayDetailsPage /> },
-                ],
-              },
               {
                 element: <RoleBasedRoute allowedRoles={["guest"]} />,
                 children: [

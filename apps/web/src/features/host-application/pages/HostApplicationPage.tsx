@@ -1,10 +1,8 @@
 
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import {
   ArrowLeft,
-  CheckCircle2,
-  Clock3,
   RefreshCw,
 } from "lucide-react";
 
@@ -15,81 +13,22 @@ import PageHeader from "../../../components/ui/PageHeader";
 
 import HostApplicationForm from "../components/HostApplicationForm";
 
-import { getMyHostApplication } from "../../../services/api/hostApplicationApi";
-
-import type {
-  MyHostApplication,
-  HostApplicationStatus,
-} from "../types/hostApplication.types";
-
-const statusConfig: Record<
-  HostApplicationStatus,
-  {
-    label: string;
-    variant: "success" | "warning" | "error" | "info" | "neutral";
-    description: string;
-  }
-> = {
-  DRAFT: {
-    label: "Draft",
-    variant: "neutral",
-    description: "Your application is saved as a draft.",
-  },
-  SUBMITTED: {
-    label: "Submitted",
-    variant: "info",
-    description: "Your application has been submitted and is awaiting review.",
-  },
-  UNDER_REVIEW: {
-    label: "Under review",
-    variant: "warning",
-    description: "Our team is currently reviewing your application.",
-  },
-  CHANGES_REQUESTED: {
-    label: "Changes requested",
-    variant: "warning",
-    description: "Please review the feedback and update your application.",
-  },
-  APPROVED: {
-    label: "Approved",
-    variant: "success",
-    description: "Your host application has been approved.",
-  },
-  REJECTED: {
-    label: "Rejected",
-    variant: "error",
-    description: "Your host application has been rejected.",
-  },
-};
+import { useHostApplication } from "../useHostApplication";
+import { statusConfig } from "../applicationStatus";
+import ApplicationDetails from "../components/ApplicationDetails";
 
 export default function HostApplicationPage() {
-  const [application, setApplication] =
-    useState<MyHostApplication | null>(null);
+  return (
+    <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
+      <HostApplicationContent />
+    </div>
+  );
+}
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const fetchApplication = async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const response = await getMyHostApplication();
-      setApplication(response.data);
-    } catch {
-      setError("Unable to load your application. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void fetchApplication();
-  }, []);
-
-  const handleSuccess = () => {
-    void fetchApplication();
-  };
+function HostApplicationContent() {
+  const { application, loading, error, refreshApplication } = useHostApplication();
+  const [editing, setEditing] = useState(false);
+  const inDashboard = useLocation().pathname === "/host/application";
 
   if (loading) {
     return (
@@ -110,7 +49,7 @@ export default function HostApplicationPage() {
         </p>
 
         <div className="mt-4">
-          <Button onClick={() => void fetchApplication()}>
+          <Button onClick={refreshApplication}>
             Try again
           </Button>
         </div>
@@ -127,7 +66,7 @@ export default function HostApplicationPage() {
         />
 
         <Card>
-          <HostApplicationForm onSuccess={handleSuccess} />
+          <HostApplicationForm onSuccess={refreshApplication} />
         </Card>
       </div>
     );
@@ -135,148 +74,67 @@ export default function HostApplicationPage() {
 
   const status = statusConfig[application.status];
 
-  if (
-    application.status === "CHANGES_REQUESTED" ||
-    application.status === "DRAFT"
-  ) {
-    return (
-      <div>
-        <PageHeader
-          title={
-            application.status === "DRAFT"
-              ? "Complete your application"
-              : "Update your application"
-          }
-          description="Review your application details and make any required changes."
-        />
-
-        {application.status === "CHANGES_REQUESTED" && (
-          <Card>
-            <div className="flex items-start gap-3">
-              <Clock3 className="mt-1 text-warning" size={21} />
-
-              <div>
-                <h2 className="font-bold text-text">
-                  Admin feedback
-                </h2>
-
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-text-secondary">
-                  {application.review?.reviewNote ||
-                    "Please review your application details and resubmit."}
-                </p>
-              </div>
-            </div>
-          </Card>
-        )}
-
-        <div className="mt-6">
-          <Card>
-            <HostApplicationForm
-              initialApplication={application}
-              onSuccess={handleSuccess}
-            />
-          </Card>
-        </div>
-      </div>
-    );
-  }
+  const canEdit = application.status === "DRAFT" || application.status === "CHANGES_REQUESTED";
 
   return (
     <div>
-      <div className="mb-6">
-        <Link
-          to="/host/dashboard"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-text-secondary hover:text-primary"
-        >
-          <ArrowLeft size={17} />
-          Back to dashboard
-        </Link>
-      </div>
-
-      <PageHeader
-        title="Host application"
-        description="View your host verification application and its current status."
-      />
+      <Link
+        to={inDashboard ? "/host/dashboard" : "/account/profile"}
+        className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-text-secondary hover:text-primary"
+      >
+        <ArrowLeft size={17} />
+        {inDashboard ? "Back to dashboard" : "My Profile"}
+      </Link>
+      <PageHeader title="My host application" description="Track your verification and review your application details." />
 
       <Card>
-        <div className="flex items-start gap-3">
-          <CheckCircle2 className="mt-1 text-primary" size={22} />
-
-          <div>
-            <h2 className="font-bold text-text">
-              {application.applicantDetails.legalName}
-            </h2>
-
-            <p className="mt-1 text-sm text-text-secondary">
-              {application.verificationType === "BUSINESS"
-                ? "Business application"
-                : "Individual application"}
-            </p>
-
-            <div className="mt-3">
-              <Badge variant={status.variant}>
-                {status.label}
-              </Badge>
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-bold text-text">Application status</h2>
+          <Badge variant={status.variant}>{status.label}</Badge>
         </div>
-
-        <div className="mt-5 rounded-xl bg-surface-secondary p-4">
-          <p className="text-sm font-semibold text-text">
-            Application status
-          </p>
-
-          <p className="mt-2 text-sm leading-6 text-text-secondary">
-            {status.description}
-          </p>
-        </div>
-
-        <div className="mt-6 grid gap-5 border-t border-border pt-5 sm:grid-cols-2">
-          <div>
-            <p className="text-xs text-text-secondary">
-              Application ID
-            </p>
-
-            <p className="mt-1 break-all text-sm font-semibold text-text">
-              {application.id}
-            </p>
-          </div>
-
-          <div>
-            <p className="text-xs text-text-secondary">
-              Submitted on
-            </p>
-
-            <p className="mt-1 text-sm font-semibold text-text">
-              {application.submittedAt
-                ? new Date(application.submittedAt).toLocaleDateString(
-                    "en-IN"
-                  )
-                : "Not available"}
-            </p>
-          </div>
-        </div>
-
+        <p role="status" className="mt-2 text-sm leading-6 text-text-secondary">
+          {status.description}
+        </p>
         {application.review?.reviewNote && (
-          <div className="mt-5 rounded-xl border border-border p-4">
-            <p className="text-sm font-semibold text-text">
-              Admin review note
-            </p>
-
-            <p className="mt-2 whitespace-pre-wrap text-sm text-text-secondary">
+          <div className="mt-4 rounded-xl bg-surface-secondary p-4">
+            <h3 className="text-sm font-semibold text-text">Reviewer feedback</h3>
+            <p className="mt-2 whitespace-pre-wrap break-words text-sm text-text-secondary">
               {application.review.reviewNote}
             </p>
           </div>
         )}
+        {!editing && (
+          <div className="mt-5 flex flex-wrap gap-3">
+            {canEdit && (
+              <Button size="sm" onClick={() => setEditing(true)}>
+                {application.status === "DRAFT" ? "Continue application" : "Update application"}
+              </Button>
+            )}
+            <Button variant="outline" size="sm" onClick={refreshApplication}>
+              <RefreshCw size={15} />
+              Refresh status
+            </Button>
+          </div>
+        )}
+      </Card>
 
-        <div className="mt-6">
-          <Button
-            variant="outline"
-            onClick={() => void fetchApplication()}
-          >
-            Refresh application
-          </Button>
-        </div>
+      <Card className="mt-6">
+        {editing && canEdit ? (
+          <>
+            <Button className="mb-5" variant="outline" size="sm" onClick={() => setEditing(false)}>
+              Cancel editing
+            </Button>
+            <HostApplicationForm
+              initialApplication={application}
+              onSuccess={() => {
+                setEditing(false);
+                refreshApplication();
+              }}
+            />
+          </>
+        ) : (
+          <ApplicationDetails application={application} />
+        )}
       </Card>
     </div>
   );

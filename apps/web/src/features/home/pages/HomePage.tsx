@@ -27,6 +27,9 @@ useEffect(() => {
       setError(null);
 
       const response = await getPublishedProperties();
+      if (!Array.isArray(response.properties)) {
+        throw new Error("Unable to load stays. Please try again.");
+      }
 
       if (isActive) {
         setProperties(response.properties);
@@ -163,32 +166,24 @@ useEffect(() => {
         {/* Become a Host */}
         <section
           id="become-a-host"
-          className="mx-auto max-w-7xl px-5 pb-20 pt-20 sm:px-8 sm:pb-24"
+          className="mx-auto max-w-6xl px-5 pb-20 pt-20 sm:px-8 sm:pb-24"
         >
-          <div className="relative overflow-hidden rounded-[28px] bg-feature feature-wash px-7 py-12 sm:px-12 sm:py-16 lg:px-16">
+          <div className="relative overflow-hidden rounded-[28px] bg-feature feature-wash px-5 py-10 sm:px-10 sm:py-14">
             <div className="absolute -right-20 -top-24 h-80 w-80 rounded-full bg-feature-accent/15 blur-3xl" />
             <div className="absolute -bottom-24 -left-20 h-72 w-72 rounded-full bg-accent/20 blur-3xl" />
 
-            <div className="relative flex flex-col justify-between gap-10 lg:flex-row lg:items-center">
-              <div className="max-w-2xl">
-                <Link
-                  to="/host-application"
-                  className="inline-flex items-center gap-3 rounded-xl bg-white px-7 py-4 text-sm font-bold text-slate-950 transition hover:bg-slate-100"
-                >
-                  Become a Host
-                  <ArrowRight size={18} />
-                </Link>
-
-                <h2 className="mt-6 text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-5xl">
+            <div className="relative mx-auto max-w-2xl text-center">
+              <div>
+                <h2 className="text-balance text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-5xl">
                   Turn your space into someone's next favourite stay.
                 </h2>
 
-                <p className="mt-5 max-w-xl text-sm leading-7 text-slate-300 sm:text-base">
+                <p className="mx-auto mt-4 max-w-xl text-pretty text-sm leading-7 text-slate-300 sm:text-base">
                   Have a property worth sharing? Join Stayse as a host, showcase your
                   space, and welcome travellers looking for memorable experiences.
                 </p>
 
-                <div className="mt-7 flex flex-wrap gap-5 text-sm text-slate-300">
+                <div className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-slate-300">
                   <span className="flex items-center gap-2">
                     <BadgeCheck size={17} className="text-feature-accent" />
                     Verified host applications
@@ -200,17 +195,14 @@ useEffect(() => {
                 </div>
               </div>
 
-              <div className="shrink-0">
-                <a
-                  href="/host-application"
+              <div className="mt-7">
+                <Link
+                  to="/host-application"
                   className="inline-flex items-center gap-3 rounded-xl bg-white px-7 py-4 text-sm font-bold text-slate-950 transition hover:bg-slate-100"
                 >
                   Become a Host
                   <ArrowRight size={18} />
-                </a>
-                <p className="mt-3 text-center text-xs text-slate-400">
-                  Start your hosting journey with Stayse
-                </p>
+                </Link>
               </div>
             </div>
           </div>

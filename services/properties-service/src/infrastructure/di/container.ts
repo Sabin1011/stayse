@@ -1,3 +1,5 @@
+import { FavoritesUseCase } from "../../application/use-cases/favorites.use-case.js";
+import { MongoFavoriteRepository } from "../repositories/mongo-favorite.repository.js";
 import { createPropertyServer } from "../../presentation/grpc/property.grpc-controller.js";
 
 import { MongoHostApplicationRepository } from "../repositories/mongo-host-application.repository.js";
@@ -248,6 +250,7 @@ export const authorizeAdminMiddleware =
 // --------------------------------------------------
 
 const propertyRepository = new MongoPropertyRepository();
+export const favoritesUseCase = new FavoritesUseCase(new MongoFavoriteRepository(), propertyRepository);
 export const createPropertiesGrpc = (token: string) => createPropertyServer(propertyRepository, token);
 
 export const getAdminDashboardUseCase = new GetAdminDashboardUseCase(

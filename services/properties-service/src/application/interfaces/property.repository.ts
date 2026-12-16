@@ -60,7 +60,7 @@ export interface PropertyRepository {
 
   updateReview(property: Property, revisionId?: string, expectedUpdatedAt?: Date): Promise<Property>;
 
-  findPublished(): Promise<Property[]>;
+  findPublished(ids?: string[]): Promise<Property[]>;
 
 findPublishedById(id: string): Promise<Property | null>;
 

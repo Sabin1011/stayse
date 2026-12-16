@@ -294,9 +294,10 @@ async updateReview(
   );
 }
 
-async findPublished(): Promise<Property[]> {
+async findPublished(ids?: string[]): Promise<Property[]> {
   const documents = await PropertyModel.find({
     status: PropertyStatus.PUBLISHED,
+    ...(ids ? { _id: { $in: ids } } : {}),
   })
     .select(publicPropertyProjection)
     .sort({ createdAt: -1 })

@@ -1,3 +1,6 @@
+import { useFavorites } from "../features/favorites/useFavorites";
+import { removeFavorite, saveFavorite } from "../services/api/favoritesApi";
+import { useLoginPrompt } from "../features/auth/hooks/useLoginPrompt";
 
 import { useState } from "react";
 import {
@@ -16,8 +19,31 @@ interface PropertyCardProps {
 }
 
 export default function PropertyCard({ property, variant = "default" }: PropertyCardProps) {
+  const requestLogin = useLoginPrompt();
   const listing = variant === "listing";
-  const [saved, setSaved] = useState(false);
+  const favorites = useFavorites();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const id = property.props.id;
+  const saved = favorites.properties.some(({ props }) => props.id === id);
+
+  async function handleHeart() {
+    if (!id || busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      if (saved) {
+        await removeFavorite(id);
+      } else {
+        await saveFavorite(id);
+      }
+      favorites.update(property, !saved);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const data = property.props;
   const image = data.images?.[0]?.imageUrl;
@@ -107,9 +133,10 @@ export default function PropertyCard({ property, variant = "default" }: Property
 
       <button
         type="button"
-        aria-label={saved ? "Remove from saved stays" : "Save stay"}
+        disabled={busy || !id}
+        aria-label={saved ? "Remove from favorites" : "Save to favorites"}
         aria-pressed={saved}
-        onClick={() => setSaved((value) => !value)}
+        onClick={() => requestLogin(handleHeart)}
         className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-slate-700 shadow-sm backdrop-blur transition hover:scale-105 hover:text-rose-600"
       >
         <Heart
@@ -118,6 +145,11 @@ export default function PropertyCard({ property, variant = "default" }: Property
           className={saved ? "text-rose-600" : ""}
         />
       </button>
+      {failed && (
+        <p role="alert" className="px-4 pb-4 text-sm text-error">
+          Couldn't update favorites. Please try again.
+        </p>
+      )}
     </article>
   );
 }
