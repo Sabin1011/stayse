@@ -10,6 +10,11 @@ import {
   RefreshCw,
 } from "lucide-react";
 
+import ReviewNoteField from "../components/ReviewNoteField";
+import { applicationStatuses } from "../reviewStatuses";
+import Badge from "../../../components/ui/Badge";
+import Card from "../../../components/ui/Card";
+import Button from "../../../components/ui/Button";
 import PageHeader from "../../../components/ui/PageHeader";
 import {
   getAdminHostApplicationById,
@@ -23,15 +28,6 @@ type ReviewAction =
   | "approve"
   | "reject"
   | "request-changes";
-
-const statusStyles: Record<string, string> = {
-  DRAFT: "bg-gray-100 text-gray-700",
-  SUBMITTED: "bg-info-surface text-info",
-  UNDER_REVIEW: "bg-amber-100 text-amber-700",
-  CHANGES_REQUESTED: "bg-orange-100 text-orange-700",
-  APPROVED: "bg-green-100 text-green-700",
-  REJECTED: "bg-red-100 text-red-700",
-};
 
 const confirmationConfig = {
   "start-review": {
@@ -243,19 +239,19 @@ export default function AdminHostApplicationDetailsPage() {
           {error}
         </div>
 
-        <button
+        <Button variant="outline"
           type="button"
           onClick={() => void loadApplication()}
-          className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-text"
         >
           Try again
-        </button>
+        </Button>
       </div>
     );
   }
 
   if (!application) return null;
 
+  const status = applicationStatuses[application.status];
   const applicant = application.applicantDetails;
   const address = applicant.residentialAddress;
 
@@ -279,14 +275,7 @@ export default function AdminHostApplicationDetailsPage() {
         <p className="min-w-0 break-all text-sm text-text-secondary">
           Application ID: {application.id}
         </p>
-        <span
-          className={`rounded-full px-3 py-1.5 text-xs font-bold ${
-            statusStyles[application.status] ??
-            "bg-gray-100 text-gray-700"
-          }`}
-        >
-          {application.status.replaceAll("_", " ")}
-        </span>
+        <Badge variant={status.variant}>{status.label}</Badge>
       </div>
 
       {/* Error and success messages */}
@@ -309,12 +298,12 @@ export default function AdminHostApplicationDetailsPage() {
       )}
 
       {/* Applicant information */}
-      <section className="rounded-2xl border border-border bg-surface p-5 sm:p-7">
-        <h2 className="mb-4 font-bold text-text">
+      <Card>
+        <h2 className="mb-5 text-lg font-bold tracking-tight text-text">
           Applicant information
         </h2>
 
-        <div className="grid gap-4 rounded-xl bg-background p-4 sm:grid-cols-2">
+        <div className="grid gap-4 rounded-xl bg-surface-secondary p-4 sm:grid-cols-2">
           <Detail label="Legal name" value={applicant.legalName} />
 
           <Detail
@@ -329,31 +318,31 @@ export default function AdminHostApplicationDetailsPage() {
             value={application.verificationType}
           />
         </div>
-      </section>
+      </Card>
 
       {/* Residential address */}
-      <section className="rounded-2xl border border-border bg-surface p-5 sm:p-7">
-        <h2 className="mb-4 font-bold text-text">
+      <Card>
+        <h2 className="mb-5 text-lg font-bold tracking-tight text-text">
           Residential address
         </h2>
 
-        <div className="rounded-xl bg-background p-4 text-sm leading-6 text-text-secondary">
+        <div className="rounded-xl bg-surface-secondary p-4 text-sm leading-6 text-text-secondary">
           {address.addressLine}
           <br />
           {address.city}, {address.state}
           <br />
           {address.postalCode}, {address.countryCode}
         </div>
-      </section>
+      </Card>
 
       {/* Business information */}
       {application.businessDetails && (
-        <section className="rounded-2xl border border-border bg-surface p-5 sm:p-7">
-          <h2 className="mb-4 font-bold text-text">
+        <Card>
+          <h2 className="mb-5 text-lg font-bold tracking-tight text-text">
             Business information
           </h2>
 
-          <div className="rounded-xl bg-background p-4">
+          <div className="grid gap-4 rounded-xl bg-surface-secondary p-4 sm:grid-cols-2">
             <Detail
               label="Business name"
               value={application.businessDetails.businessName}
@@ -366,12 +355,12 @@ export default function AdminHostApplicationDetailsPage() {
               }
             />
           </div>
-        </section>
+        </Card>
       )}
 
       {/* Verification documents */}
-      <section className="rounded-2xl border border-border bg-surface p-5 sm:p-7">
-        <h2 className="mb-4 font-bold text-text">
+      <Card>
+        <h2 className="mb-5 text-lg font-bold tracking-tight text-text">
           Verification documents
         </h2>
 
@@ -400,33 +389,32 @@ export default function AdminHostApplicationDetailsPage() {
                   </div>
                 </div>
 
-                <button
+                <Button variant="outline" size="sm"
                   type="button"
                   disabled={downloadingReference !== null}
                   onClick={() =>
                     void handleDocumentDownload(document.reference)
                   }
-                  className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-text hover:border-primary hover:text-primary disabled:opacity-50"
                 >
                   <Download size={15} />
 
                   {downloadingReference === document.reference
                     ? "Downloading..."
                     : "Download"}
-                </button>
+                </Button>
               </div>
             ))
           )}
         </div>
-      </section>
+      </Card>
 
       {/* Review information */}
-      <section className="rounded-2xl border border-border bg-surface p-5 sm:p-7">
-        <h2 className="mb-4 font-bold text-text">
+      <Card>
+        <h2 className="mb-5 text-lg font-bold tracking-tight text-text">
           Review information
         </h2>
 
-        <div className="rounded-xl bg-background p-4">
+        <div className="grid gap-4 rounded-xl bg-surface-secondary p-4 sm:grid-cols-2">
           <Detail
             label="Submitted"
             value={formatDate(application.submittedAt)}
@@ -442,82 +430,58 @@ export default function AdminHostApplicationDetailsPage() {
             value={application.review?.reviewNote || "No review note"}
           />
         </div>
-      </section>
+      </Card>
 
       {/* Review actions */}
       {!isFinal && (
-        <section className="space-y-4 rounded-2xl border border-border bg-surface p-5 sm:p-7">
-          <h2 className="font-bold text-text">
+        <Card className="space-y-5">
+          <h2 className="text-lg font-bold tracking-tight text-text">
             Review application
           </h2>
 
-          <div>
-            <label
-              htmlFor="review-note"
-              className="mb-2 block text-sm font-semibold text-text"
-            >
-              Review note
-            </label>
-
-            <textarea
-              id="review-note"
-              rows={4}
-              value={reviewNote}
-              onChange={(event) => setReviewNote(event.target.value)}
-              placeholder="Enter a reason for rejection or requested changes..."
-              className="w-full rounded-xl border border-border bg-surface p-3 text-sm text-text outline-none focus:border-primary"
-            />
-
-            <p className="mt-1 text-xs text-text-secondary">
-              Required when rejecting or requesting changes.
-            </p>
-          </div>
+          <ReviewNoteField value={reviewNote} onChange={setReviewNote} />
 
           <div className="flex flex-wrap gap-3">
             {application.status === "SUBMITTED" && (
-              <button
+              <Button variant="outline"
                 type="button"
                 disabled={actionLoading}
                 onClick={() =>
                   setConfirmationAction("start-review")
                 }
-                className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-semibold text-text hover:border-primary disabled:opacity-50"
               >
                 <Clock size={17} />
                 Start review
-              </button>
+              </Button>
             )}
 
-            <button
+            <Button
               type="button"
               disabled={actionLoading}
               onClick={() => setConfirmationAction("approve")}
-              className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50"
             >
               <CheckCircle2 size={17} />
               Approve
-            </button>
+            </Button>
 
-            <button
+            <Button variant="outline"
               type="button"
               disabled={actionLoading || !reviewNote.trim()}
               onClick={() =>
                 setConfirmationAction("request-changes")
               }
-              className="rounded-xl border border-orange-300 px-4 py-3 text-sm font-semibold text-orange-700 hover:bg-orange-50 disabled:opacity-50"
             >
               Request changes
-            </button>
+            </Button>
 
-            <button
+            <Button variant="outline"
               type="button"
               disabled={actionLoading || !reviewNote.trim()}
               onClick={() => setConfirmationAction("reject")}
-              className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
             >
               <XCircle size={17} />
               Reject
-            </button>
+            </Button>
           </div>
 
           {actionLoading && (
@@ -525,12 +489,12 @@ export default function AdminHostApplicationDetailsPage() {
               Updating application...
             </p>
           )}
-        </section>
+        </Card>
       )}
 
       {/* Final application status */}
       {isFinal && (
-        <div className="rounded-xl bg-background p-4 text-sm text-text-secondary">
+        <div className="rounded-xl bg-surface-secondary p-4 text-sm text-text-secondary">
           This application has been {application.status.toLowerCase()}.
         </div>
       )}
@@ -538,8 +502,8 @@ export default function AdminHostApplicationDetailsPage() {
       {/* Application history */}
       {application.applicationHistory &&
         application.applicationHistory.length > 0 && (
-          <section className="rounded-2xl border border-border bg-surface p-5 sm:p-7">
-            <h2 className="mb-4 font-bold text-text">
+          <Card>
+            <h2 className="mb-5 text-lg font-bold tracking-tight text-text">
               Application history
             </h2>
 
@@ -565,7 +529,7 @@ export default function AdminHostApplicationDetailsPage() {
                 </div>
               ))}
             </div>
-          </section>
+          </Card>
         )}
 
       {/* Stayse confirmation modal */}
@@ -682,7 +646,7 @@ function Detail({
   value: string;
 }) {
   return (
-    <div className="mb-3 min-w-0">
+    <div className="min-w-0">
       <p className="text-xs font-medium text-text-secondary">
         {label}
       </p>

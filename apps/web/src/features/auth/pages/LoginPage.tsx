@@ -1,5 +1,5 @@
 
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useState, useCallback } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -28,7 +28,6 @@ import {
 } from "../../../services/api/authApi";
 
 function LoginPage() {
-  const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const location = useLocation();
 
@@ -65,12 +64,6 @@ function LoginPage() {
       }
 
       dispatch(setUser(currentUser));
-
-      if (currentUser.roles.includes("admin")) {
-        navigate("/admin/dashboard", { replace: true });
-      } else {
-        navigate("/", { replace: true });
-      }
     } catch (error) {
       dispatch(setAccessToken(""));
       throw error;

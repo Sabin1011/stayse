@@ -12,6 +12,9 @@ import {
 
 import Card from "../../../components/ui/Card";
 import Button from "../../../components/ui/Button";
+import ReviewNoteField from "../components/ReviewNoteField";
+import { propertyStatuses } from "../reviewStatuses";
+import Badge from "../../../components/ui/Badge";
 import PageHeader from "../../../components/ui/PageHeader";
 
 import {
@@ -275,6 +278,8 @@ export default function AdminPropertyDetailsPage() {
     ? confirmationConfig[confirmationAction]
     : null;
 
+  const reviewStatus = propertyStatuses[revision?.status ?? data.status];
+
   return (
     <div className="space-y-7">
       <PageHeader
@@ -312,9 +317,9 @@ export default function AdminPropertyDetailsPage() {
             </p>
           </div>
 
-          <span className="rounded-full bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-800">
-            {(revision?.status ?? data.status).replaceAll("_", " ")}
-          </span>
+          <Badge variant={reviewStatus.variant}>
+            {reviewStatus.label}
+          </Badge>
         </div>
 
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -466,25 +471,11 @@ export default function AdminPropertyDetailsPage() {
 
       {(revision?.status ?? data.status) === "PENDING_REVIEW" ? (
         <Card>
-          <h3 className="font-bold text-text">
+          <h3 className="mb-5 text-lg font-bold tracking-tight text-text">
             Admin decision
           </h3>
 
-          <label
-            htmlFor="review-note"
-            className="mt-5 block text-sm font-semibold text-text"
-          >
-            Review note
-          </label>
-
-          <textarea
-            id="review-note"
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            rows={4}
-            placeholder="Explain what needs to be corrected. Required for requesting changes or rejection."
-            className="mt-2 w-full rounded-xl border border-border bg-surface p-3 text-sm text-text outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
-          />
+          <ReviewNoteField value={note} onChange={setNote} />
 
           <div className="mt-5 flex flex-wrap gap-3">
             <Button

@@ -69,8 +69,6 @@ function RegisterPage() {
       }
 
       dispatch(setUser(currentUserResponse.user));
-
-      navigate("/", { replace: true });
     } catch (error) {
       dispatch({ type: "auth/clearCredentials" });
       throw error;

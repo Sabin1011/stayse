@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ArrowUpRight, Building2, CircleCheck, CircleX, Clock3, MapPin, RefreshCw } from "lucide-react";
 
+import { propertyStatuses as statuses } from "../reviewStatuses";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
@@ -12,14 +13,6 @@ import {
   getAdminProperties,
   type AdminPropertiesResponse,
 } from "../../../services/api/adminPropertyApi";
-
-const statuses = {
-  PENDING_REVIEW: { label: "Pending review", variant: "warning" },
-  PUBLISHED: { label: "Approved", variant: "success" },
-  CHANGES_REQUESTED: { label: "Changes requested", variant: "info" },
-  REJECTED: { label: "Rejected", variant: "error" },
-  DRAFT: { label: "Draft", variant: "neutral" },
-} as const;
 
 const filters = [
   { label: "All statuses", value: "ALL" },
@@ -99,7 +92,7 @@ export default function AdminPropertiesPage() {
               variant={(status ?? "") === value ? "primary" : "outline"}
               aria-pressed={(status ?? "") === value}
               onClick={() => update({ status: value === "PENDING_REVIEW" ? null : value, page: null }, { preventScrollReset: true })}
-           >
+            >
               {label}
             </Button>
           ))}
@@ -108,14 +101,18 @@ export default function AdminPropertiesPage() {
 
       <section aria-label="Property queue">
         {!current ? (
-          <p role="status" className="rounded-2xl border border-border bg-surface px-5 py-10 text-center text-sm text-text-secondary">Loading properties…</p>
+          <Card className="text-center text-sm text-text-secondary">
+            <p role="status">Loading properties…</p>
+          </Card>
         ) : current.error ? (
-          <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
+          <Card className="space-y-4">
             <p role="alert" className="text-sm text-error">Unable to load properties.</p>
             <Button variant="outline" onClick={refresh}>Try again</Button>
-          </div>
+          </Card>
         ) : !data?.properties.length ? (
-          <p className="rounded-2xl border border-border bg-surface px-5 py-10 text-center text-sm text-text-secondary">No properties match this status.</p>
+          <Card className="text-center text-sm text-text-secondary">
+            <p>No properties match this status.</p>
+          </Card>
         ) : (
           <ul className="space-y-4">
             {data.properties.map(({ props: property }) => {
