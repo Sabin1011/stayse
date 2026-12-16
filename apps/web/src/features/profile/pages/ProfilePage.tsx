@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import ApplicationStatusCard from "../../host-application/components/ApplicationStatusCard";
 import Card from "../../../components/ui/Card";
 import Button from "../../../components/ui/Button";
 
@@ -114,6 +115,10 @@ export default function ProfilePage() {
             </div>
           </div>
         </div>
+
+        {(user.roles.includes("guest") || user.roles.includes("host")) && (
+          <ApplicationStatusCard key={user.id} isHost={user.roles.includes("host")} />
+        )}
 
         {/* Profile overview */}
         <Card className="overflow-hidden">

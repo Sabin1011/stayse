@@ -12,6 +12,7 @@ import propertyRoutes from "./presentation/routes/property.routes.js";
 
 import adminPropertyRoutes from "./presentation/routes/admin-property.routes.js";
 
+import favoriteRoutes from "./presentation/routes/favorite.routes.js";
 import publicPropertyRoutes from "./presentation/routes/public-property.routes.js";
 
 const app = express();
@@ -34,6 +35,7 @@ app.use("/admin/dashboard", adminDashboardRoutes);
 
 app.use("/properties/public", publicPropertyRoutes);
 
+app.use("/properties/favorites", favoriteRoutes);
 app.use("/properties", propertyRoutes);
 
 app.use("/admin/properties", adminPropertyRoutes);

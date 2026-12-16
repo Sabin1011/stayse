@@ -1,5 +1,4 @@
 
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -14,87 +13,11 @@ import Badge from "../../../components/ui/Badge";
 import Card from "../../../components/ui/Card";
 import Button from "../../../components/ui/Button";
 
-import { getMyHostApplication } from "../../../services/api/hostApplicationApi";
-
-import type {
-  MyHostApplication,
-  HostApplicationStatus,
-} from "../../host-application/types/hostApplication.types";
-
-type ApplicationState =
-  | "loading"
-  | "loaded"
-  | "error";
-
-const statusConfig: Record<
-  HostApplicationStatus,
-  {
-    label: string;
-    variant: "success" | "warning" | "error" | "info" | "neutral";
-    description: string;
-  }
-> = {
-  DRAFT: {
-    label: "Draft",
-    variant: "neutral",
-    description: "Your application has not been submitted yet.",
-  },
-  SUBMITTED: {
-    label: "Submitted",
-    variant: "info",
-    description: "Your application has been submitted and is awaiting review.",
-  },
-  UNDER_REVIEW: {
-    label: "Under review",
-    variant: "warning",
-    description: "Our team is currently reviewing your application.",
-  },
-  CHANGES_REQUESTED: {
-    label: "Changes requested",
-    variant: "warning",
-    description: "Our team has requested changes to your application.",
-  },
-  APPROVED: {
-    label: "Approved",
-    variant: "success",
-    description: "Your host application has been approved.",
-  },
-  REJECTED: {
-    label: "Rejected",
-    variant: "error",
-    description: "Your host application has been rejected.",
-  },
-};
+import { useHostApplication } from "../../host-application/useHostApplication";
+import { statusConfig } from "../../host-application/applicationStatus";
 
 export default function HostDashboardPage() {
-  const [application, setApplication] =
-    useState<MyHostApplication | null>(null);
-    
-  const [pageState, setPageState] =
-    useState<ApplicationState>("loading");
-
-  const [error, setError] = useState("");
-
-  const fetchApplication = async () => {
-    try {
-      setPageState("loading");
-      setError("");
-
-      const response = await getMyHostApplication();
-
-      setApplication(response.data);
-      setPageState("loaded");
-    } catch {
-      setError(
-        "We couldn't load your host application. Please try again."
-      );
-      setPageState("error");
-    }
-  };
-
-  useEffect(() => {
-    void fetchApplication();
-  }, []);
+  const { application, loading, error, refreshApplication } = useHostApplication();
 
   const formatDate = (date: string | null) => {
     if (!date) return "Not available";
@@ -107,7 +30,7 @@ export default function HostDashboardPage() {
   };
 
   const renderApplicationContent = () => {
-    if (pageState === "loading") {
+    if (loading) {
       return (
         <Card>
           <div className="flex items-center gap-3 text-text-secondary">
@@ -118,7 +41,7 @@ export default function HostDashboardPage() {
       );
     }
 
-    if (pageState === "error") {
+    if (error) {
       return (
         <Card>
           <div className="space-y-4">
@@ -126,7 +49,7 @@ export default function HostDashboardPage() {
               {error}
             </p>
 
-            <Button onClick={() => void fetchApplication()}>
+            <Button onClick={refreshApplication}>
               Try again
             </Button>
           </div>
@@ -153,7 +76,7 @@ export default function HostDashboardPage() {
               </p>
             </div>
 
-            <Link to="/host-application">
+            <Link to="/host/application">
               <Button>
                 Apply to become a host
                 <ArrowRight className="ml-2" size={17} />
@@ -193,7 +116,7 @@ export default function HostDashboardPage() {
             </div>
           </div>
 
-          <Link to="/host-application">
+          <Link to="/host/application">
             <Button variant="outline" size="sm">
               View application
               <ArrowRight className="ml-2" size={16} />
@@ -245,7 +168,7 @@ export default function HostDashboardPage() {
               </p>
 
               <Link
-                to="/host-application"
+                to="/host/application"
                 className="mt-4 inline-flex items-center text-sm font-semibold text-primary hover:underline"
               >
                 Review your application

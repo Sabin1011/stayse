@@ -1,3 +1,4 @@
+import { useLoginPrompt } from "../../auth/hooks/useLoginPrompt";
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -17,6 +18,7 @@ import { useTheme } from "../../../app/providers/ThemeProvider";
 
 export default function SiteNavbar() {
   const user = useAppSelector((state) => state.auth.user);
+  const requestLogin = useLoginPrompt();
   const logout = useLogout();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -29,7 +31,8 @@ export default function SiteNavbar() {
     try {
       await logout();
     } finally {
-      navigate("/login", { replace: true });
+      setMenuOpen(false);
+      navigate("/", { replace: true });
     }
   };
 
@@ -72,13 +75,13 @@ export default function SiteNavbar() {
             {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
           </button>
 
-          <button
-            type="button"
+          <Link
+            to="/favorites"
             className="inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-text-secondary transition hover:bg-surface-secondary hover:text-primary"
           >
             <Heart size={17} />
-            Saved
-          </button>
+            Favorites
+          </Link>
 
           <div className="group relative">
             <button
@@ -97,7 +100,7 @@ export default function SiteNavbar() {
                 {user?.fullName || user?.email || "Your account"}
               </p>
 
-              {isGuest && (
+              {(!user || isGuest) && (
                 <Link to="/trips" className="block rounded-xl px-3 py-2.5 text-sm hover:bg-surface-secondary">
                   My Trips
                 </Link>
@@ -109,6 +112,16 @@ export default function SiteNavbar() {
               >
                 My Profile
               </Link>
+
+              {(isGuest || isHost) && (
+                <Link
+                  to={isHost ? "/host/application" : "/host-application"}
+                  onClick={() => setMenuOpen(false)}
+                  className="block rounded-xl px-3 py-2.5 text-sm hover:bg-surface-secondary"
+                >
+                  My Host Application
+                </Link>
+              )}
 
               <Link
                 to="/account/change-password"
@@ -130,14 +143,23 @@ export default function SiteNavbar() {
 
               <button
                 type="button"
-                onClick={handleLogout}
-                className="w-full rounded-xl px-3 py-2.5 text-left text-sm text-red-600 hover:bg-red-50"
+                onClick={user ? handleLogout : () => { setMenuOpen(false); requestLogin(); }}
+                className="w-full rounded-xl px-3 py-2.5 text-left text-sm hover:bg-surface-secondary"
               >
-                Log out
+                {user ? "Log out" : "Log in"}
               </button>
             </div>
           </div>
         </div>
+
+        <Link
+          to="/favorites"
+          aria-label="Favorites"
+          onClick={() => setMenuOpen(false)}
+          className="ml-auto mr-2 rounded-xl p-2.5 text-text md:hidden"
+        >
+          <Heart size={20} />
+        </Link>
 
         <button
           type="button"
@@ -169,7 +191,7 @@ export default function SiteNavbar() {
               Destinations
             </Link>
 
-            {isGuest && (
+            {(!user || isGuest) && (
               <Link
                 to="/trips"
                 onClick={() => setMenuOpen(false)}
@@ -186,6 +208,16 @@ export default function SiteNavbar() {
             >
               My Profile
             </Link>
+
+            {(isGuest || isHost) && (
+              <Link
+                to={isHost ? "/host/application" : "/host-application"}
+                onClick={() => setMenuOpen(false)}
+                className="block rounded-xl px-3 py-3 hover:bg-surface-secondary"
+              >
+                My Host Application
+              </Link>
+            )}
 
             <Link
               to="/account/change-password"
@@ -208,10 +240,10 @@ export default function SiteNavbar() {
 
             <button
               type="button"
-              onClick={handleLogout}
-              className="rounded-xl px-3 py-3 text-left text-red-600 hover:bg-red-50"
+              onClick={user ? handleLogout : () => { setMenuOpen(false); requestLogin(); }}
+              className="rounded-xl px-3 py-3 text-left hover:bg-surface-secondary"
             >
-              Log out
+              {user ? "Log out" : "Log in"}
             </button>
 
             <button

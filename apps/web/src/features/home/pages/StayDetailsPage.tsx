@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { useDesktopLayout } from "../../../hooks/useDesktopLayout";
+import StayHighlights from "../components/StayHighlights";
 import SiteFooter from "../components/SiteFooter";
 
 import { getPublishedPropertyById } from "../../../services/api/propertyApi";
@@ -281,6 +282,7 @@ export default function StayDetailsPage() {
         <div className="mb-7">
           <p className="text-xs font-bold uppercase tracking-[1.8px] text-accent">
             {data.basicDetails.propertyType}
+            {data.basicDetails.rentalModel && ` · ${data.basicDetails.rentalModel.replaceAll("_", " ")}`}
           </p>
 
           <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
@@ -299,37 +301,35 @@ export default function StayDetailsPage() {
           <div className="min-w-0">
             {/* Image gallery */}
             {images.length > 0 ? (
-              <section className="grid gap-3 overflow-hidden rounded-3xl lg:grid-cols-[1.5fr_1fr]">
-                <div className="h-[300px] overflow-hidden bg-slate-100 sm:h-[440px]">
+              <section aria-label="Stay photos" className="min-w-0">
+                <div className="relative h-[300px] overflow-hidden rounded-3xl bg-surface-secondary sm:h-[440px]">
                   <img
                     src={mainImage}
-                    alt={data.basicDetails.title}
+                    alt={`${data.basicDetails.title}, photo ${activeImage + 1}`}
                     className="h-full w-full object-cover"
                   />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 lg:grid-rows-2">
-                  {images.slice(1, 5).map((image, index) => (
-                    <button
-                      type="button"
-                      key={image.id}
-                      onClick={() => setActiveImage(index + 1)}
-                      className="relative h-36 overflow-hidden bg-slate-100 sm:h-[213px] lg:h-full"
-                    >
-                      <img
-                        src={image.imageUrl}
-                        alt={`${data.basicDetails.title} - image ${index + 2}`}
-                        className="h-full w-full object-cover transition duration-300 hover:scale-105"
-                      />
-                    </button>
-                  ))}
-
-                  {images.length === 1 && (
-                    <div className="col-span-2 flex items-center justify-center rounded-xl bg-surface-secondary text-sm text-text-secondary">
-                      More photos coming soon
-                    </div>
+                  {images.length > 1 && (
+                    <span aria-live="polite" className="absolute bottom-4 right-4 rounded-full bg-black/65 px-3 py-1 text-sm font-semibold text-white">
+                      {activeImage + 1} / {images.length}
+                    </span>
                   )}
                 </div>
+                {images.length > 1 && (
+                  <div className="mt-2 flex gap-2 overflow-x-auto p-1">
+                    {images.map((image, index) => (
+                      <button
+                        type="button"
+                        key={image.id}
+                        aria-label={`Show photo ${index + 1}`}
+                        aria-pressed={activeImage === index}
+                        onClick={() => setActiveImage(index)}
+                        className="h-16 w-24 shrink-0 overflow-hidden rounded-xl opacity-75 hover:opacity-100 aria-pressed:opacity-100 aria-pressed:ring-2 aria-pressed:ring-primary aria-pressed:ring-offset-2 sm:h-20 sm:w-32"
+                      >
+                        <img src={image.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                      </button>
+                    ))}
+                  </div>
+                )}
               </section>
             ) : (
               <div className="flex h-72 items-center justify-center rounded-3xl bg-surface-secondary text-text-secondary">
@@ -348,7 +348,7 @@ export default function StayDetailsPage() {
                     About this stay
                   </h2>
 
-                  <p className="mt-3 leading-7 text-text-secondary">
+                  <p className="mt-3 whitespace-pre-line leading-7 text-text-secondary">
                     {data.basicDetails.description}
                   </p>
 
@@ -402,6 +402,8 @@ export default function StayDetailsPage() {
                     </div>
                   </div>
                 </section>
+
+                <StayHighlights stay={data} />
 
                 <div className="border-t border-border" />
 

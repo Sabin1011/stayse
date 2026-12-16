@@ -27,6 +27,10 @@ export const ResetPasswordPage = lazy(
 );
 
 // Home and property discovery pages
+export const FavoritesPage = lazy(
+  () => import("../../features/favorites/pages/FavoritesPage")
+);
+
 export const HomePage = lazy(
   () => import("../../features/home/pages/HomePage")
 );
