@@ -1,4 +1,4 @@
-
+import { useToast } from "../../../components/feedback/useToast";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -16,6 +16,7 @@ import {
 } from "../../../services/api/profileApi";
 
 export default function EditProfilePage() {
+  const notify = useToast();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -31,7 +32,6 @@ export default function EditProfilePage() {
   const [isFetching, setIsFetching] = useState(!user);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
   useEffect(() => {
     if (user) return;
@@ -77,7 +77,6 @@ export default function EditProfilePage() {
     if (!file) return;
 
     setError("");
-    setSuccess("");
 
     const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 
@@ -119,7 +118,6 @@ export default function EditProfilePage() {
 
     setIsSaving(true);
     setError("");
-    setSuccess("");
 
     try {
       let updatedUser = user;
@@ -149,13 +147,11 @@ export default function EditProfilePage() {
       }
 
       setImageFile(null);
-      setSuccess("Your profile has been updated successfully.");
+      notify("success", "Profile updated.");
 
       navigate("/account/profile");
     } catch {
-      setError(
-        "Unable to save your profile. Please check your connection and try again."
-      );
+      notify("error", "Unable to save your profile. Please check your connection and try again.");
     } finally {
       setIsSaving(false);
     }
@@ -304,12 +300,6 @@ export default function EditProfilePage() {
             {error && (
               <p role="alert" className="text-sm text-error">
                 {error}
-              </p>
-            )}
-
-            {success && (
-              <p role="status" className="text-sm text-success">
-                {success}
               </p>
             )}
 

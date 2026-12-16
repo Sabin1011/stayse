@@ -1,3 +1,4 @@
+import { useToast } from "../../../components/feedback/useToast";
 import { useRef, useState } from "react";
 
 import {
@@ -40,12 +41,12 @@ export default function PropertyImageManager({
   disabled = false,
   onImagesChange,
 }: PropertyImageManagerProps) {
+  const notify = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [uploading, setUploading] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
   const handleUpload = async (
     event: ChangeEvent<HTMLInputElement>,
@@ -55,7 +56,6 @@ export default function PropertyImageManager({
     if (!files.length) return;
 
     setError("");
-    setSuccess("");
 
     if (images.length + files.length > 20) {
       setError("You can upload a maximum of 20 images.");
@@ -97,11 +97,11 @@ export default function PropertyImageManager({
         uploadedCount += 1;
       }
 
-      setSuccess(
+      notify("success",
         `${uploadedCount} image${uploadedCount === 1 ? "" : "s"} uploaded successfully.`,
       );
     } catch {
-      setError(
+      notify("error",
         `${uploadedCount} image(s) uploaded. The remaining upload failed. Please try again.`,
       );
     } finally {
@@ -122,7 +122,6 @@ export default function PropertyImageManager({
 
     setRemovingId(imageId);
     setError("");
-    setSuccess("");
 
     try {
       await removePropertyImage(propertyId, imageId);
@@ -131,9 +130,9 @@ export default function PropertyImageManager({
         images.filter((image) => image.id !== imageId),
       );
 
-      setSuccess("Image removed successfully.");
+      notify("success", "Photo removed.");
     } catch {
-      setError("Unable to remove this image. Please try again.");
+      notify("error", "Unable to remove this image. Please try again.");
     } finally {
       setRemovingId(null);
     }
@@ -183,15 +182,6 @@ export default function PropertyImageManager({
           className="mt-5 rounded-xl border border-error/20 bg-error/5 p-3 text-sm text-error"
         >
           {error}
-        </div>
-      )}
-
-      {success && (
-        <div
-          role="status"
-          className="mt-5 rounded-xl border border-success/20 bg-success/5 p-3 text-sm text-success"
-        >
-          {success}
         </div>
       )}
 

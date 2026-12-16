@@ -1,3 +1,4 @@
+import { useToast } from "../../../components/feedback/useToast";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
@@ -290,6 +291,7 @@ export default function HostPropertyFormPage() {
 }
 
 function PropertyForm({ propertyId, progressKey }: { propertyId?: string; progressKey: string }) {
+  const notify = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const isEditing = Boolean(propertyId);
@@ -673,6 +675,7 @@ function PropertyForm({ propertyId, progressKey }: { propertyId?: string; progre
         setSavedVersion(formVersion(form, policies, locationPoint));
         clearProgress(progressKey);
         setSaved(true);
+        notify("success", isPublished ? "Changes submitted for review." : "Property changes saved.");
       } else {
         const response = await createProperty(request);
         const newId = response.property.props.id;
@@ -682,6 +685,7 @@ function PropertyForm({ propertyId, progressKey }: { propertyId?: string; progre
         }
 
         clearProgress(progressKey);
+        notify("success", "Property draft created. You can now add photos.");
         navigate(`/host/properties/${newId}/edit?step=finish`, {
           replace: true,
         });
@@ -690,7 +694,7 @@ function PropertyForm({ propertyId, progressKey }: { propertyId?: string; progre
       }
 
     } catch (submitError) {
-      setError(getErrorMessage(submitError));
+      notify("error", getErrorMessage(submitError));
     } finally {
       setSaving(false);
     }
@@ -707,15 +711,10 @@ function PropertyForm({ propertyId, progressKey }: { propertyId?: string; progre
 
       setShowReviewConfirmation(false);
 
-      navigate("/host/properties", {
-        replace: true,
-        state: {
-          successMessage:
-            "Your property has been submitted successfully for admin review.",
-        },
-      });
+      notify("success", "Property submitted for review.");
+      navigate("/host/properties", { replace: true });
     } catch (submitError) {
-      setError(getErrorMessage(submitError));
+      notify("error", getErrorMessage(submitError));
     } finally {
       setSubmitting(false);
     }
@@ -776,12 +775,6 @@ function PropertyForm({ propertyId, progressKey }: { propertyId?: string; progre
             <p>Admin feedback: {property.props.revisionReview.reviewNote}</p>
           )}
         </div>
-      )}
-
-      {saved && (
-        <p role="status" className="mb-5 text-sm">
-          {isPublished ? "Changes submitted for review." : "Changes saved."}
-        </p>
       )}
 
       {!canEdit && !isPublished && (
@@ -1497,7 +1490,6 @@ function PropertyForm({ propertyId, progressKey }: { propertyId?: string; progre
                   {...getFieldA11y("extraGuestFee")}
                 />
               </FormField>
-
 
             </div>
           </Card>}
