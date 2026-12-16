@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useToast } from "../../../components/feedback/useToast";
+import { useState } from "react";
 import type { FormEvent } from "react";
-import { Building2, UserRound, CheckCircle2 } from "lucide-react";
+import { Building2, UserRound } from "lucide-react";
 
 import {
   submitHostApplication,
@@ -51,25 +52,15 @@ export default function HostApplicationForm({
   initialApplication,
   onSuccess,
 }: HostApplicationFormProps ) {
+  const notify = useToast();
   const [verificationType, setVerificationType] =
-    useState<VerificationType>("INDIVIDUAL");
+    useState<VerificationType>(initialApplication?.verificationType ?? "INDIVIDUAL");
 
-  const [form, setForm] = useState<FormState>(initialForm);
-  const [error, setError] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [successMessage, setSuccessMessage] = useState("");
-  const [documentReferences, setDocumentReferences] = useState<HostDocumentReference[]>([]);
-
-
-    useEffect(() => {
-    if (!initialApplication) return;
-
+  const [form, setForm] = useState<FormState>(() => {
+    if (!initialApplication) return initialForm;
     const applicant = initialApplication.applicantDetails;
     const address = applicant.residentialAddress;
-
-    setVerificationType(initialApplication.verificationType);
-
-    setForm({
+    return {
       legalName: applicant.legalName,
       contactPhone: applicant.contactPhone,
       contactEmail: applicant.contactEmail,
@@ -81,8 +72,11 @@ export default function HostApplicationForm({
       businessName: initialApplication.businessDetails?.businessName ?? "",
       registrationNumber:
         initialApplication.businessDetails?.registrationNumber ?? "",
-    });
-  }, [initialApplication]);
+    };
+  });
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [documentReferences, setDocumentReferences] = useState<HostDocumentReference[]>([]);
 
   const handleChange = (
     event: React.ChangeEvent<HTMLInputElement>
@@ -99,7 +93,6 @@ export default function HostApplicationForm({
     event.preventDefault();
 
     setError("");
-    setSuccessMessage("");
 
     if (
       verificationType === "BUSINESS" &&
@@ -148,25 +141,20 @@ export default function HostApplicationForm({
 
       if (initialApplication) {
         await updateAndResubmitHostApplication(requestData);
-        setSuccessMessage("Your application has been updated and resubmitted successfully.");
+        notify("success", "Your updated host application was resubmitted for review.");
       } else {
-        const response = await submitHostApplication(requestData);
-
-        setSuccessMessage(
-          `Your application was submitted successfully. Application ID: ${response.data.applicationId}`
-        );
+        await submitHostApplication(requestData);
+        notify("success", "Host application submitted. Track its status in My Profile.");
       }
 
       onSuccess?.();
     } catch (err: unknown) {
-      const message = (
-        err as {
-          response?: { data?: { message?: string } };
-        }
-      ).response?.data?.message;
-
-      setError(
-        message ?? "Unable to submit your application. Please try again."
+      const data = (err as {
+        response?: { data?: { message?: string; errors?: { message: string }[] } };
+      }).response?.data;
+      notify(
+        "error",
+        data?.errors?.[0]?.message || data?.message || "Unable to submit your application. Please try again.",
       );
     } finally {
       setIsSubmitting(false);
@@ -419,16 +407,6 @@ export default function HostApplicationForm({
           className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
         >
           {error}
-        </div>
-      )}
-
-      {successMessage && (
-        <div
-          role="status"
-          className="flex gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800"
-        >
-          <CheckCircle2 className="shrink-0" size={20} />
-          {successMessage}
         </div>
       )}
 

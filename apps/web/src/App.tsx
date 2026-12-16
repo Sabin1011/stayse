@@ -1,3 +1,4 @@
+import ToastProvider from "./components/feedback/ToastProvider";
 import { Suspense } from "react";
 import { RouterProvider } from "react-router-dom";
 
@@ -8,9 +9,11 @@ import ErrorBoundary from "./components/feedback/ErrorBoundary";
 function App() {
   return (
     <ErrorBoundary fullScreen>
-      <Suspense fallback={<PageLoader fullScreen />}>
-        <RouterProvider router={router} />
-      </Suspense>
+      <ToastProvider>
+        <Suspense fallback={<PageLoader fullScreen />}>
+          <RouterProvider router={router} />
+        </Suspense>
+      </ToastProvider>
     </ErrorBoundary>
   );
 }
