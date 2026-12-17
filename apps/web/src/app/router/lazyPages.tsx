@@ -67,6 +67,8 @@ export const HostApplicationPage = lazy(
 );
 
 // Host pages
+export const HostCustomersPage = lazy(() => import("../../features/host/pages/HostCustomersPage"));
+
 export const HostDashboardPage = lazy(
   () => import("../../features/host/pages/HostDashboardPage")
 );
