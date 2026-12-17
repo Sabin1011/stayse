@@ -29,6 +29,7 @@ import {
   ChangeEmailPage,
   HostApplicationPage,
   HostDashboardPage,
+  HostCustomersPage,
   HostPropertiesPage,
   HostPropertyFormPage,
   HostBookingsPage,
@@ -113,6 +114,7 @@ export const router = createBrowserRouter([
                     path: "/host/dashboard",
                     element: <HostDashboardPage />,
                   },
+                  { path: "/host/customers", element: <HostCustomersPage /> },
                   {
                     path: "/host/application",
                     element: <HostApplicationPage />,

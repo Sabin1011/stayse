@@ -83,3 +83,11 @@ export async function getHostBooking(
 
   return response.data.booking;
 }
+
+// Omitting pagination returns the host's full history for cross-booking metrics.
+export async function getHostBookingHistory(signal: AbortSignal) {
+  const { data } = await axiosInstance.get<Pick<GetHostBookingsResponse, "bookings" | "total">>(
+    "/bookings/host", { signal },
+  );
+  return data.bookings;
+}
