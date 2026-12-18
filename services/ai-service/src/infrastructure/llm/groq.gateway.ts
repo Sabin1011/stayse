@@ -7,9 +7,13 @@ import { RateLimitError, type LlmGateway } from "../../application/interfaces/ll
 export function createGroqGateway(apiKey: string, model: string, request = fetch, search?: SearchProperties): LlmGateway {
   const groq = createGroq({ apiKey, fetch: request });
   return {
-    async *stream(system, message, signal) {
+    async *stream(system, message, signal, state) {
       try {
-        const rows = search ? await retrieve(groq(model), search, message, signal) : null;
+        const rows = search ? await retrieve(groq(model), search, message, signal, state) : null;
+        if (rows === "clarify") {
+          yield "Which stay do you mean? Please name it or search again to get a list.";
+          return;
+        }
         if (rows === "unavailable") {
           yield "I couldn't check the property catalog. Please try again shortly.";
           return;
@@ -29,7 +33,9 @@ export function createGroqGateway(apiKey: string, model: string, request = fetch
           : "No listing data. Do not recommend individual properties. Clarify missing requirements or ask for a nightly budget.";
         const result = streamText({
           model: groq(model),
-          system,
+          system: state?.selected && rows?.length === 1
+            ? system + " The single listing supplied is the exact property the guest referred to in the earlier list. Its position has already been resolved. Answer directly about this property."
+            : system,
           prompt: message + "\n\n" + context,
           abortSignal: signal,
           maxRetries: 0,
