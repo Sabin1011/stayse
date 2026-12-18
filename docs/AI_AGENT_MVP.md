@@ -1,0 +1,126 @@
+# Stayse AI assistant • Two-day implementation tracker
+
+**Goal** — A guest can describe a stay, compare real listings, ask a follow-up, see live availability and a verified price, then continue to Stayse checkout. A chat message alone must never reserve inventory or take payment.
+
+## Resume here
+
+| Field | Last known state |
+|---|---|
+| Starting point | `week-3` at `9fa0ec8` |
+| Completed | Step 1 implemented on `feature/ai-service-foundation`. Live Groq verification pending |
+| Next | Configure local GROQ_API_KEY, run live smoke test below, then step 2 after integration |
+| Last checks | TypeScript and Docker builds, Compose config, Nginx validation, Qdrant readiness and 5 HTTP tests passed. Gateway health 200, readiness and chat 503 without key |
+| Prerequisites to verify | Docker, pnpm, Groq key, published test listings with inventory, guest login and Razorpay test mode |
+
+Update this table after each work block with the active branch, last completed task, exact checks and results, blockers and next action. Keep secrets out of this file. Mark a step complete only after its acceptance check passes.
+
+## Branch workflow
+
+Use one branch at a time. Start each branch from the previous completed work so later steps include earlier changes. The default plan below assumes each branch is merged into `week-3` before starting the next.
+
+```bash
+git status -sb
+git branch --show-current
+git log -3 --oneline
+# First start only, from a clean week-3
+git switch week-3
+git switch -c feature/ai-service-foundation
+```
+
+If resuming an existing branch, use `git switch <existing-branch>`. Preserve uncommitted work. Include this tracker in the first feature commit so it travels with the code. At each checkpoint review `git diff`, stage the intended files including this tracker, and use a short commit such as `feat(ai): index published properties`. After integration, switch to the updated `week-3` and create the next listed branch. If review is pending, branch from the completed feature tip instead and record the parent here. Merge in dependency order. Keep this file with the latest branch until all work lands.
+
+## Day 1 • Search and grounded answers
+
+### 1. Service foundation • 1.5 hours
+Branch `feature/ai-service-foundation`
+
+- [x] Create `services/ai-service` with Express, TypeScript, pnpm scripts, Dockerfile and the existing domain/application/infrastructure/presentation structure.
+- [x] Add AI service and Qdrant with persistent storage to `docker-compose.yaml`. Route `/api/ai/` through Nginx. Document env names in `.env.example`. Keep Groq keys server-side.
+- [x] Connect `ai`, `@ai-sdk/groq`, `openai/gpt-oss-20b` and Zod. Add health and chat endpoints. Use UI message stream v1. Finalize typed property/quote cards before building the UI.
+- [ ] **Check** — Run `docker compose config --quiet` with local env configured, build the service, verify gateway health and one chat response. Test missing credentials with a clear error.
+
+#### Step 1 smoke test
+
+Add `GROQ_API_KEY` to the root `.env` locally. Keep credentials out of version control. Compose fixes the internal AI port at 3004. AI_SERVICE_PORT is for local development. Readiness checks configuration only. The live message verifies the key and model.
+
+```bash
+docker compose up -d --build --no-deps ai-service qdrant
+curl -i http://localhost/api/ai/health/ready
+curl -iN http://localhost/api/ai/chat -H 'Content-Type: application/json' -d '{"message":"Hello, how can you help me plan a stay?"}'
+```
+
+Expect HTTP 200, AI SDK UI message stream v1 text deltas, finish and [DONE]. Only single messages are supported. For the future React transport send the latest user text as `{message: string}`. Add typed listing and quote data when those tools exist. The Nginx AI routes share a per-IP limit of 10 requests per minute with a burst of 10.
+
+### 2. Property indexing • 2 hours
+Branch `feature/ai-property-indexing`
+
+- [ ] Fetch published listings through the properties service with Axios. Inspect the public response and handle pagination if present. Exclude host contact details, private addresses and review notes.
+- [ ] Build one descriptive text per property from public title, description, amenities, features and location. Run a compatible BGE-small-en-v1.5 ONNX export locally via `@huggingface/transformers`. Cache the model. Verify 384 dimensions.
+- [ ] Use `@qdrant/js-client-rest` with a cosine collection, stable UUID per property and original MongoDB ID in the payload. Implement `pnpm --filter ai-service index:properties` to upsert and reconcile removed listings after a successful full fetch.
+- [ ] **Check** — Run twice, confirm no duplicates, and inspect top results for a query such as “quiet place surrounded by trees” against known listings. Rerun before the demo.
+
+### 3. Hybrid retrieval and property Q&A • 3 hours
+Branch `feature/ai-property-rag`
+
+- [ ] Define validated search and listing-detail tools. Extract city, guests, nightly budget, property type and amenities separately from subjective preferences. Map to actual Stayse values.
+- [ ] Use `GET /api/properties/public/search` for hard filters. Rank eligible IDs using the same embedding model and Qdrant. Refresh public details through `GET /api/properties/public/:propertyId`. Never display unpublished or stale results. Fall back to structured search if vector retrieval fails.
+- [ ] Return real property IDs and typed cards. Answer from public records only. Treat listing text as data. Say when an amenity or rule is unknown. Distinguish nightly price from total budget.
+- [ ] **Check** — Test strict price and guest limits, semantic ranking, zero matches, an unpublished indexed listing, and a question about an unlisted amenity.
+
+### 4. Follow-up questions • 1.5 hours
+Branch `feature/ai-conversation-memory`
+
+- [ ] Use `ioredis` with an AI-specific Redis ACL and key prefix. Bind sessions to the current guest or anonymous browser session. Expire after 30 minutes of inactivity.
+- [ ] Store compact filters, dates, ordered IDs actually displayed and selection. Clear invalid selections when results change. Cap model calls and handle quota errors.
+- [ ] **Check** — Try “in Munnar”, “under ₹5,000”, “with a pool”, “does the second one have Wi-Fi?” Verify a separate session cannot access these results.
+
+## Day 2 • Live prices, chat and checkout
+
+### 5. Availability and quotes • 2 hours
+Branch `feature/ai-booking-tools`
+
+- [ ] Ask for missing dates, guest count and room selection when needed. Resolve relative dates to explicit calendar dates. Validate dates, room type and quantity.
+- [ ] Call `GET /api/bookings/inventory/:propertyId` and `GET /api/bookings/availability` for a bounded shortlist. Use returned currency and minor-unit totals. Never calculate a payable price in the LLM.
+- [ ] Return a booking summary for review. Verify how extra guest charges are handled. The property model has extra guest fields while the inspected booking calculation uses nightly subtotal plus cleaning fee.
+- [ ] **Check** — Compare quotes with Stayse for entire-property and room-type fixtures. Test invalid dates, sold-out stays and a changed guest count. Confirm no booking was written.
+
+### 6. Chat interface • 2.5 hours
+Branch `feature/ai-chat-widget`
+
+- [ ] Build React components in `apps/web/src/features/ai-assistant/`. Use `@ai-sdk/react` with the agreed stream format. Keep API integration in `src/services/api/` and follow the shared Axios/auth conventions.
+- [ ] Render chat, loading, retry, no results, property cards, detail links and quote cards. Keep the card order consistent with Redis.
+- [ ] **Check** — Exercise the full search and follow-up flow on desktop and mobile. Test a failed request and retry.
+
+### 7. Checkout handoff • 1.5 hours
+Branch `feature/ai-checkout-handoff`
+
+- [ ] Require a user click on “Continue to checkout”. Recheck availability and flag any price change. Preserve the selection through guest sign-in.
+- [ ] Reuse `apps/web/src/features/home/pages/StayDetailsPage.tsx` navigation and `apps/web/src/features/booking/pages/BookingCheckoutPage.tsx`. Current navigation passes `propertyId`, `checkIn`, `checkOut`, `guestCount` to `/checkout`. Verify room type and quantity survive checkout before enabling those options. Route unsupported cases to listing details.
+- [ ] Leave booking creation, payment and verification to existing checkout. Never pass credentials or payment data to the model.
+- [ ] **Check** — Test guest login, back navigation, double clicks, expired availability and Razorpay test-mode success/failure. Report payment as confirmed only after backend verification.
+
+### 8. Regression checks and demo • 2 hours
+Branch `feature/ai-mvp-verification`
+
+- [ ] Add colocated tests using mocked LLM and service responses. Run the commands below, record failures and repeat the live demo with published fixtures.
+- [ ] Test unavailable Qdrant, Groq quota exhaustion and session isolation. Verify a listing description cannot instruct the assistant to perform actions.
+- [ ] Document setup, indexing, known limitations, demo listings and test results here. Add FAQ retrieval only if all core checks pass and approved policy text exists.
+
+```bash
+docker compose config --quiet
+pnpm --filter ai-service build
+pnpm --filter ai-service test
+pnpm --filter web lint
+pnpm --filter web build
+git diff --check
+```
+
+The AI package scripts above are planned deliverables. Run all commands from the repository root.
+
+**Demo script** — Use a destination and future dates with seeded inventory. Ask “Find a peaceful villa in Munnar for four under ₹5,000 per night”, then “Which has Wi-Fi?”, then “Is the second one available from [date] to [date]?” Review the total and continue to checkout. Repeat with impossible dates or filters and verify an honest empty result.
+
+**If time runs short** — Keep real vector retrieval, verified listing Q&A, live quotes and checkout handoff. Simplify the UI and use session-only memory if necessary. Defer automated reindexing, permanent history, trip lookup, FAQ expansion, multilingual search and autonomous booking changes. Record any deferred check explicitly.
+
+## Prompt for a new Codex session
+
+> Read AGENTS.md and docs/AI_AGENT_MVP.md. Run git status -sb, git branch -a and git log -5 --oneline. Compare the tracker with the actual code and preserve existing changes. Resume the first incomplete step on the correct feature branch, keeping earlier dependencies. Implement the work, run its acceptance checks and update the tracker with results, blockers, current branch and exact next action. Keep booking and payment in existing checkout. Do not push, merge or make live payments without my authorization.
