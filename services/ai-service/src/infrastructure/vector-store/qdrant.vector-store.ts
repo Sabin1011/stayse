@@ -40,10 +40,27 @@ export function createVectorStore(url: string, collection: string): VectorStore 
       return hashes;
     },
     async upsert(points) {
-      await client.upsert(collection, { wait: true, points });
+      await client.upsert(collection, {
+        wait: true,
+        points: points.map(({ id, vector, payload }) => ({ id, vector, payload: { ...payload } })),
+      });
     },
     async remove(points) {
       await client.delete(collection, { wait: true, points });
     },
+  };
+}
+
+export function createRanker(url: string, collection: string) {
+  const client = new QdrantClient({ url, timeout: 4000 });
+  return async (vector: number[], ids: string[]) => {
+    const hits = await client.search(collection, {
+      vector,
+      filter: { must: [{ key: "propertyId", match: { any: ids } }] },
+      limit: 10,
+      with_payload: ["propertyId"],
+    });
+    return hits.flatMap(({ payload }) =>
+      typeof payload?.propertyId === "string" ? [payload.propertyId] : []);
   };
 }

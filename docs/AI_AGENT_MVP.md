@@ -7,9 +7,9 @@
 | Field | Last known state |
 |---|---|
 | Starting point | `week-3` at `9fa0ec8` |
-| Completed | Steps 1 and 2 implemented. Active branch `feature/ai-property-indexing`. Live Groq verification still pending. |
-| Next | Step 3, `feature/ai-property-rag`, after indexing integration. Verify Groq before testing chat with real results. |
-| Last checks | `pnpm --filter ai-service build`, `pnpm --filter ai-service test` (10 passed, including partial sync recovery), `docker compose config --quiet`, Docker rebuild and two live indexing runs passed. Qdrant exact count 9. |
+| Completed | Steps 1–3 implemented on `feature/ai-property-rag`. Live Groq chat verified through Nginx. |
+| Next | After integration, start step 4 on `feature/ai-conversation-memory`. Persist the order of property IDs in the data-properties event. |
+| Last checks | Both TypeScript 6 and 7 passed. 14 AI service tests passed. Docker build and live chat checks covered Munnar search, unknown amenity and zero matches. |
 | Prerequisites to verify | Docker, pnpm, Groq key, published test listings with inventory, guest login and Razorpay test mode |
 
 Update this table after each work block with the active branch, last completed task, exact checks and results, blockers and next action. Keep secrets out of this file. Mark a step complete only after its acceptance check passes.
@@ -70,15 +70,27 @@ docker compose exec -T ai-service node dist/scripts/index-properties.js
 
 The first run needs network access for Xenova/bge-small-en-v1.5. Use the same q8 model, normalized CLS pooling and 384 dimensions for search. The model cache volume is shared across container replacements. Keep `stayse_properties` dedicated to the indexer and run one sync at a time. A complete valid snapshot is authoritative, including an empty one. Failed runs can leave updated batches in place. Rerun to reconcile.
 
-Live results on nine published listings were 9 added, then 9 unchanged. “Quiet place surrounded by trees” ranked The Misty Mountain Retreat first. “Apartment in the city” also returned an Other listing in the top three. Enforce hard filters independently in step 3. No vector search is wired into chat yet.
+Live results on nine published listings were 9 added, then 9 unchanged. “Quiet place surrounded by trees” ranked The Misty Mountain Retreat first. “Apartment in the city” also returned an Other listing in the top three. Enforce hard filters independently in step 3. Step 3 connects this index to chat.
 
 ### 3. Hybrid retrieval and property Q&A • 3 hours
 Branch `feature/ai-property-rag`
 
-- [ ] Define validated search and listing-detail tools. Extract city, guests, nightly budget, property type and amenities separately from subjective preferences. Map to actual Stayse values.
-- [ ] Use `GET /api/properties/public/search` for hard filters. Rank eligible IDs using the same embedding model and Qdrant. Refresh public details through `GET /api/properties/public/:propertyId`. Never display unpublished or stale results. Fall back to structured search if vector retrieval fails.
-- [ ] Return real property IDs and typed cards. Answer from public records only. Treat listing text as data. Say when an amenity or rule is unknown. Distinguish nightly price from total budget.
-- [ ] **Check** — Test strict price and guest limits, semantic ranking, zero matches, an unpublished indexed listing, and a question about an unlisted amenity.
+- [x] Define validated search and listing-detail tools. Extract city, guests, nightly budget, property type and amenities separately from subjective preferences. Map to actual Stayse values.
+- [x] Use `GET /api/properties/public/search` for hard filters. Rank eligible IDs using the same embedding model and Qdrant. Refresh public details through `GET /api/properties/public/:propertyId`. Never display unpublished or stale results. Fall back to structured search if vector retrieval fails.
+- [x] Return real property IDs and typed cards. Answer from public records only. Treat listing text as data. Say when an amenity or rule is unknown. Distinguish nightly price from total budget.
+- [x] **Check** — Test strict price and guest limits, semantic ranking, zero matches, an unpublished indexed listing, and a question about an unlisted amenity.
+
+#### Verify retrieval
+
+With the catalog and AI service running and the property index refreshed, send a single chat message.
+
+```bash
+curl -iN http://localhost/api/ai/chat -H 'Content-Type: application/json' -d '{"message":"Find a peaceful apartment in Munnar for four with Wi-Fi under INR 5000 per night"}'
+```
+
+Groq selects a validated tool. Search applies live catalog filters, ranks soft preferences using Qdrant, then refreshes up to three matches for display. A named listing lookup supports exact IDs and title matching. This MVP sends up to two model requests per message. A successful lookup emits a `data-properties` UI event with ordered cards and streams the answer as text deltas. Listing prices are nightly rates. Availability, fees and cross-message references remain pending.
+
+With the local fixtures, the query returned Cozy Mountain View Cottage at INR 4500 per night. The assistant marked helipad access unknown and returned no listings under INR 10. Retest with matching fixtures if the catalog changes.
 
 ### 4. Follow-up questions • 1.5 hours
 Branch `feature/ai-conversation-memory`

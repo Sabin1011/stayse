@@ -1,6 +1,6 @@
 import { createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
 import type { RequestHandler } from "express";
-import { RateLimitError } from "../../application/interfaces/llm-gateway.js";
+import { RateLimitError, type ChatPart } from "../../application/interfaces/llm-gateway.js";
 import type { ChatUseCase } from "../../application/use-cases/chat.use-case.js";
 import { chatSchema } from "../validators/chat.schema.js";
 
@@ -28,9 +28,13 @@ export function chatController(chat?: ChatUseCase): RequestHandler {
         async execute({ writer }) {
           writer.write({ type: "start" });
           writer.write({ type: "text-start", id: "reply" });
-          let token: IteratorResult<string> = first;
+          let token: IteratorResult<ChatPart> = first;
           while (!token.done) {
-            writer.write({ type: "text-delta", id: "reply", delta: token.value });
+            if (typeof token.value === "string") {
+              writer.write({ type: "text-delta", id: "reply", delta: token.value });
+            } else {
+              writer.write({ type: "data-properties", data: token.value.cards });
+            }
             token = await tokens.next();
           }
           if (signal.aborted) throw new Error("Interrupted");
