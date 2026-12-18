@@ -59,6 +59,7 @@ services:
     container_name: stayse-auth-service
     restart: unless-stopped
     environment:
+      GROQ_API_KEY: ""
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       NODE_ENV: production
       PORT: 3000
@@ -95,6 +96,7 @@ services:
     restart: unless-stopped
 
     environment:
+      GROQ_API_KEY: ""
       NODE_ENV: ${NODE_ENV:-development}
       PORT: 3001
       GRPC_PORT: 50052
@@ -120,6 +122,7 @@ services:
     container_name: stayse-booking-service
     restart: unless-stopped
     environment:
+      GROQ_API_KEY: ""
       NODE_ENV: ${NODE_ENV:-development}
       PORT: 3002
       GRPC_SERVICE_TOKEN: ""
@@ -271,6 +274,24 @@ services:
       retries: 5
       start_period: 10s
 
+  ai-service:
+    build:
+      context: .
+      dockerfile: services/ai-service/Dockerfile
+    restart: unless-stopped
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
+    networks: [default, ai-storage]
+
+  qdrant:
+    image: qdrant/qdrant:v1.15.5
+    restart: unless-stopped
+    networks: [ai-storage]
+    volumes:
+      - qdrant_data:/qdrant/storage
+
   nginx:
     image: nginx:alpine
     container_name: stayse-nginx
@@ -289,7 +310,12 @@ services:
       - booking-service
       - communication-service
 
+networks:
+  ai-storage:
+    internal: true
+
 volumes:
+  qdrant_data:
   rabbitmq_data:
   stayse_postgres_data:
     external: true
