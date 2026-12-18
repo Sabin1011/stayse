@@ -283,6 +283,13 @@ services:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
       QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-stayse_properties}
+      PROPERTIES_SERVICE_URL: http://properties-service:3001
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-Xenova/bge-small-en-v1.5}
+      EMBEDDING_CACHE_DIR: /app/.cache/models
+      INDEXING_BATCH_SIZE: ${INDEXING_BATCH_SIZE:-16}
+    volumes:
+      - ai_model_cache:/app/.cache/models
     networks: [default, ai-storage]
 
   qdrant:
@@ -315,6 +322,7 @@ networks:
     internal: true
 
 volumes:
+  ai_model_cache:
   qdrant_data:
   rabbitmq_data:
   stayse_postgres_data:

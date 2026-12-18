@@ -7,9 +7,9 @@
 | Field | Last known state |
 |---|---|
 | Starting point | `week-3` at `9fa0ec8` |
-| Completed | Step 1 implemented on `feature/ai-service-foundation`. Live Groq verification pending |
-| Next | Configure local GROQ_API_KEY, run live smoke test below, then step 2 after integration |
-| Last checks | TypeScript and Docker builds, Compose config, Nginx validation, Qdrant readiness and 5 HTTP tests passed. Gateway health 200, readiness and chat 503 without key |
+| Completed | Steps 1 and 2 implemented. Active branch `feature/ai-property-indexing`. Live Groq verification still pending. |
+| Next | Step 3, `feature/ai-property-rag`, after indexing integration. Verify Groq before testing chat with real results. |
+| Last checks | `pnpm --filter ai-service build`, `pnpm --filter ai-service test` (10 passed, including partial sync recovery), `docker compose config --quiet`, Docker rebuild and two live indexing runs passed. Qdrant exact count 9. |
 | Prerequisites to verify | Docker, pnpm, Groq key, published test listings with inventory, guest login and Razorpay test mode |
 
 Update this table after each work block with the active branch, last completed task, exact checks and results, blockers and next action. Keep secrets out of this file. Mark a step complete only after its acceptance check passes.
@@ -54,10 +54,23 @@ Expect HTTP 200, AI SDK UI message stream v1 text deltas, finish and [DONE]. Onl
 ### 2. Property indexing • 2 hours
 Branch `feature/ai-property-indexing`
 
-- [ ] Fetch published listings through the properties service with Axios. Inspect the public response and handle pagination if present. Exclude host contact details, private addresses and review notes.
-- [ ] Build one descriptive text per property from public title, description, amenities, features and location. Run a compatible BGE-small-en-v1.5 ONNX export locally via `@huggingface/transformers`. Cache the model. Verify 384 dimensions.
-- [ ] Use `@qdrant/js-client-rest` with a cosine collection, stable UUID per property and original MongoDB ID in the payload. Implement `pnpm --filter ai-service index:properties` to upsert and reconcile removed listings after a successful full fetch.
-- [ ] **Check** — Run twice, confirm no duplicates, and inspect top results for a query such as “quiet place surrounded by trees” against known listings. Rerun before the demo.
+- [x] Fetch published listings through the properties service with Axios. Inspect the public response and handle pagination if present. Exclude host contact details, private addresses and review notes.
+- [x] Build one descriptive text per property from public title, description, amenities, features and location. Run a compatible BGE-small-en-v1.5 ONNX export locally via `@huggingface/transformers`. Cache the model. Verify 384 dimensions.
+- [x] Use `@qdrant/js-client-rest` with a cosine collection, stable UUID per property and original MongoDB ID in the payload. Implement `pnpm --filter ai-service index:properties` to upsert and reconcile removed listings after a successful full fetch.
+- [x] **Check** — Run twice, confirm no duplicates, and inspect top results for a query such as “quiet place surrounded by trees” against known listings. Rerun before the demo.
+
+#### Refresh the property index
+
+Run inside Docker so the CLI can access the private Qdrant network and the persistent model cache. With the properties service running, build once after code changes and rerun the last command after listing changes.
+
+```bash
+docker compose up -d --build --no-deps ai-service qdrant
+docker compose exec -T ai-service node dist/scripts/index-properties.js
+```
+
+The first run needs network access for Xenova/bge-small-en-v1.5. Use the same q8 model, normalized CLS pooling and 384 dimensions for search. The model cache volume is shared across container replacements. Keep `stayse_properties` dedicated to the indexer and run one sync at a time. A complete valid snapshot is authoritative, including an empty one. Failed runs can leave updated batches in place. Rerun to reconcile.
+
+Live results on nine published listings were 9 added, then 9 unchanged. “Quiet place surrounded by trees” ranked The Misty Mountain Retreat first. “Apartment in the city” also returned an Other listing in the top three. Enforce hard filters independently in step 3. No vector search is wired into chat yet.
 
 ### 3. Hybrid retrieval and property Q&A • 3 hours
 Branch `feature/ai-property-rag`

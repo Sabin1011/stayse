@@ -5,14 +5,19 @@
   "type": "module",
   "scripts": {
     "build": "tsc",
+    "index:properties": "node dist/scripts/index-properties.js",
     "start": "node dist/server.js",
     "dev": "node --env-file-if-exists=../../.env --import tsx --watch src/server.ts",
     "test": "tsx --test src/*.test.ts"
   },
   "dependencies": {
     "@ai-sdk/groq": "^3.0.86",
+    "@huggingface/transformers": "^3.8.1",
+    "@qdrant/js-client-rest": "~1.15.1",
     "ai": "^6.0.350",
+    "axios": "^1.21.0",
     "express": "^5.3.0",
+    "uuid": "^14.0.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
