@@ -40,7 +40,14 @@ export function createVectorStore(url: string, collection: string): VectorStore 
       return hashes;
     },
     async upsert(points) {
-      await client.upsert(collection, { wait: true, points });
+      await client.upsert(collection, {
+        wait: true,
+        points: points.map(({ id, vector, payload }) => ({
+          id,
+          vector,
+          payload: { ...payload },
+        })),
+      });
     },
     async remove(points) {
       await client.delete(collection, { wait: true, points });
