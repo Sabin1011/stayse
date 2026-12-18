@@ -7,9 +7,9 @@
 | Field | Last known state |
 |---|---|
 | Starting point | `week-3` at `9fa0ec8` |
-| Completed | Steps 1–3 implemented on `feature/ai-property-rag`. Live Groq chat verified through Nginx. |
-| Next | After integration, start step 4 on `feature/ai-conversation-memory`. Persist the order of property IDs in the data-properties event. |
-| Last checks | Both TypeScript 6 and 7 passed. 14 AI service tests passed. Docker build and live chat checks covered Munnar search, unknown amenity and zero matches. |
+| Completed | Steps 1–4 implemented on `feature/ai-conversation-memory` from `c07728e`. |
+| Next | After integration, start step 5 on `feature/ai-booking-tools`. Validate dates and fetch live inventory and quotes. |
+| Last checks | AI build, strict test type-check, 16 tests, Compose validation, Docker build, Nginx validation and live Groq follow-ups passed. Account switching tested with mock authentication. |
 | Prerequisites to verify | Docker, pnpm, Groq key, published test listings with inventory, guest login and Razorpay test mode |
 
 Update this table after each work block with the active branch, last completed task, exact checks and results, blockers and next action. Keep secrets out of this file. Mark a step complete only after its acceptance check passes.
@@ -41,15 +41,15 @@ Branch `feature/ai-service-foundation`
 
 #### Step 1 smoke test
 
-Add `GROQ_API_KEY` to the root `.env` locally. Keep credentials out of version control. Compose fixes the internal AI port at 3004. AI_SERVICE_PORT is for local development. Readiness checks configuration only. The live message verifies the key and model.
+Add `GROQ_API_KEY` and a unique random `AI_REDIS_PASSWORD` to the root `.env` locally. Keep credentials out of version control. Compose fixes the internal AI port at 3004. AI_SERVICE_PORT is for local development. Readiness checks configuration only. The live message verifies the key and model.
 
 ```bash
-docker compose up -d --build --no-deps ai-service qdrant
+docker compose up -d --build ai-service qdrant
 curl -i http://localhost/api/ai/health/ready
 curl -iN http://localhost/api/ai/chat -H 'Content-Type: application/json' -d '{"message":"Hello, how can you help me plan a stay?"}'
 ```
 
-Expect HTTP 200, AI SDK UI message stream v1 text deltas, finish and [DONE]. Only single messages are supported. For the future React transport send the latest user text as `{message: string}`. Add typed listing and quote data when those tools exist. The Nginx AI routes share a per-IP limit of 10 requests per minute with a burst of 10.
+Expect HTTP 200, AI SDK UI message stream v1 text deltas, finish and [DONE]. Send the latest user text as `{message: string}` with the chat cookie on follow-ups. The stream includes typed listing cards. The Nginx AI routes share a per-IP limit of 10 requests per minute with a burst of 10.
 
 ### 2. Property indexing • 2 hours
 Branch `feature/ai-property-indexing`
@@ -64,7 +64,7 @@ Branch `feature/ai-property-indexing`
 Run inside Docker so the CLI can access the private Qdrant network and the persistent model cache. With the properties service running, build once after code changes and rerun the last command after listing changes.
 
 ```bash
-docker compose up -d --build --no-deps ai-service qdrant
+docker compose up -d --build ai-service qdrant
 docker compose exec -T ai-service node dist/scripts/index-properties.js
 ```
 
@@ -88,16 +88,34 @@ With the catalog and AI service running and the property index refreshed, send a
 curl -iN http://localhost/api/ai/chat -H 'Content-Type: application/json' -d '{"message":"Find a peaceful apartment in Munnar for four with Wi-Fi under INR 5000 per night"}'
 ```
 
-Groq selects a validated tool. Search applies live catalog filters, ranks soft preferences using Qdrant, then refreshes up to three matches for display. A named listing lookup supports exact IDs and title matching. This MVP sends up to two model requests per message. A successful lookup emits a `data-properties` UI event with ordered cards and streams the answer as text deltas. Listing prices are nightly rates. Availability, fees and cross-message references remain pending.
+Groq selects a validated tool. Search applies live catalog filters, ranks soft preferences using Qdrant, then refreshes up to three matches for display. A named listing lookup supports exact IDs and title matching. This MVP sends up to two model requests per message. A successful lookup emits a `data-properties` UI event with ordered cards and streams the answer as text deltas. Listing prices are nightly rates. Availability and fees remain pending.
 
 With the local fixtures, the query returned Cozy Mountain View Cottage at INR 4500 per night. The assistant marked helipad access unknown and returned no listings under INR 10. Retest with matching fixtures if the catalog changes.
 
 ### 4. Follow-up questions • 1.5 hours
 Branch `feature/ai-conversation-memory`
 
-- [ ] Use `ioredis` with an AI-specific Redis ACL and key prefix. Bind sessions to the current guest or anonymous browser session. Expire after 30 minutes of inactivity.
-- [ ] Store compact filters, dates, ordered IDs actually displayed and selection. Clear invalid selections when results change. Cap model calls and handle quota errors.
-- [ ] **Check** — Try “in Munnar”, “under ₹5,000”, “with a pool”, “does the second one have Wi-Fi?” Verify a separate session cannot access these results.
+- [x] Use `ioredis` with an AI-specific Redis ACL and key prefix. Bind sessions to the current guest or anonymous browser session. Expire after 30 minutes of inactivity.
+- [x] Store compact filters, dates, ordered IDs actually displayed and selection. Clear invalid selections when results change. Cap model calls and handle quota errors.
+- [x] **Check** — Try “in Munnar”, “under ₹5,000”, “with a pool”, “does the second one have Wi-Fi?” Verify a separate session cannot access these results.
+
+#### Verify conversation memory
+
+Run the stack with the updated Nginx configuration. If the mounted file changed in place on the host but the container still shows the old cookie rules, recreate the Nginx container. The dedicated `ai-redis` service runs on the internal network with persistence disabled. Restarting it clears sessions.
+
+Send one request at a time. The HttpOnly `stayse_ai` cookie and the Redis entry expire after 30 minutes of inactivity. Include the bearer token on each signed-in request. The auth service verifies it through `/auth/me`. Each browser and account combination has separate memory. Redis stores filters, requested date text, ordered listing IDs and the selected ID. Each new search replaces the shortlist. Detail questions preserve the search order. Dates are unverified until step 5.
+
+```bash
+jar=$(mktemp)
+for message in "Find stays in Munnar" "Does the second one have Wi-Fi?" "under ₹5,000" "with a pool" "Does the second one have Wi-Fi?"
+do
+  curl -sSN -b "$jar" -c "$jar" http://localhost/api/ai/chat -H 'Content-Type: application/json' -d "{\"message\":\"$message\"}"
+done
+curl -sSN http://localhost/api/ai/chat -H 'Content-Type: application/json' -d '{"message":"Does the second one have Wi-Fi?"}'
+rm -f "$jar"
+```
+
+The live fixture returned two Munnar stays. The second was Cozy Mountain View Cottage with Wi-Fi. Only that listing met the nightly limit. Adding a pool yielded zero results. The next ordinal question and the separate browser request both asked for clarification. Each turn uses at most two Groq calls. An explicit ordinal skips planning.
 
 ## Day 2 • Live prices, chat and checkout
 

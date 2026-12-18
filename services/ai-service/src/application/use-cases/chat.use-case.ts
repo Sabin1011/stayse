@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { MemoryUnavailable, type ConversationStore } from "../interfaces/conversation.js";
 import type { LlmGateway } from "../interfaces/llm-gateway.js";
 
 const instructions = [
@@ -14,9 +16,29 @@ const instructions = [
 ].join(" ");
 
 export class ChatUseCase {
-  constructor(private readonly gateway: LlmGateway) {}
+  constructor(
+    private readonly gateway: LlmGateway,
+    private readonly store?: ConversationStore,
+    private readonly resolveGuest?: (authorization: string, signal: AbortSignal) => Promise<string>,
+  ) {}
 
-  execute(message: string, signal: AbortSignal) {
-    return this.gateway.stream(instructions, message, signal);
+  async *execute(message: string, signal: AbortSignal, session: string, authorization?: string) {
+    if (!this.store) {
+      yield* this.gateway.stream(instructions, message, signal);
+      return;
+    }
+    const guest = authorization && this.resolveGuest ? await this.resolveGuest(authorization, signal) : null;
+    const key = createHash("sha256").update(JSON.stringify([guest, session])).digest("hex");
+    const state = await this.store.load(key).catch(() => { throw new MemoryUnavailable(); });
+    let saved = false;
+    for await (const part of this.gateway.stream(instructions, message, signal, state)) {
+      // Retrieval has finalized the turn before the first card or text is sent.
+      if (!saved) {
+        signal.throwIfAborted();
+        await this.store.save(key, state).catch(() => { throw new MemoryUnavailable(); });
+        saved = true;
+      }
+      yield part;
+    }
   }
 }

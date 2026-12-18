@@ -1,3 +1,4 @@
+import { conversation } from "./application/interfaces/conversation.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SearchProperties, type PropertyFacts } from "./application/use-cases/search-properties.js";
@@ -71,4 +72,59 @@ test("Groq detail tool receives current facts and streams cards without internal
   const { text, ...card } = listing;
   assert.deepEqual(parts, [{ cards: [card] }, "Lift access is unknown."]);
   assert.equal(requests, 2);
+});
+
+test("follow-ups retain constraints, refresh ordered selections and clear stale results", async () => {
+  const calls: [string, object][] = [
+    ["searchProperties", { destination: "Munnar", preferences: "quiet", dates: "next weekend" }],
+    ["searchProperties", { maxPrice: 5000 }],
+    ["searchProperties", { amenities: ["pool"] }],
+    ["previousProperty", {}],
+    ["searchProperties", { maxPrice: 10 }],
+    ["searchProperties", { reset: true, guests: 2 }],
+  ];
+  let requests = 0;
+  const gateway = createGroqGateway("dummy", "openai/gpt-oss-20b", async (_, init) => {
+    requests++;
+    const body = JSON.parse(String(init?.body));
+    if (body.stream) {
+      if (String(init?.body).includes("second one")) assert.match(String(init?.body), /already been resolved/);
+      const chunk = { choices: [{ index: 0, delta: { content: "Reply" }, finish_reason: null }] };
+      return new Response("data: " + JSON.stringify(chunk) + "\n\ndata: [DONE]\n\n", {
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    }
+    const [name, args] = calls.shift()!;
+    return Response.json({ choices: [{ index: 0, finish_reason: "tool_calls", message: {
+      role: "assistant", content: null, tool_calls: [{
+        id: "call", type: "function", function: { name, arguments: JSON.stringify(args) },
+      }],
+    } }] });
+  }, new SearchProperties(catalog, async () => [second.propertyId]));
+  const state = conversation.parse({});
+  async function turn(message: string) {
+    const parts = [];
+    for await (const part of gateway.stream("Help", message, signal, state)) parts.push(part);
+    return parts[0];
+  }
+  await turn("quiet stays in Munnar next weekend");
+  await turn("under 5000");
+  const cards = await turn("with a pool");
+  assert.ok(cards && typeof cards !== "string");
+  assert.deepEqual(state.ids, cards.cards.map(card => card.propertyId));
+  assert.deepEqual(state.ids, [second.propertyId, listing.propertyId]);
+  assert.deepEqual(state.filters, { destination: "Munnar", preferences: "quiet", maxPrice: 5000, amenities: ["pool"] });
+  assert.equal(state.dates, "next weekend");
+  await turn("Does the second one have Wi-Fi?");
+  assert.equal(state.selected, listing.propertyId);
+  await turn("what about parking there?");
+  assert.equal(state.selected, listing.propertyId);
+  await turn("under 10");
+  assert.deepEqual(state.ids, []);
+  assert.equal(state.selected, undefined);
+  assert.match(String(await turn("the second one?")), /Which stay/);
+  await turn("start over for two");
+  assert.deepEqual(state.filters, { guests: 2 });
+  assert.equal(state.dates, undefined);
+  assert.equal(requests, 12);
 });

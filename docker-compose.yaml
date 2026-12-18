@@ -274,12 +274,43 @@ services:
       retries: 5
       start_period: 10s
 
+  ai-redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    user: redis
+    networks: [ai-storage]
+    environment:
+      REDISCLI_AUTH: ${AI_REDIS_PASSWORD:?Set AI_REDIS_PASSWORD in .env}
+    command:
+      - sh
+      - -ec
+      - |
+        hash=$$(printf %s "$$REDISCLI_AUTH" | sha256sum | cut -d' ' -f1)
+        exec redis-server - <<EOF
+        save ""
+        appendonly no
+        maxmemory 64mb
+        maxmemory-policy allkeys-lru
+        user default off
+        user ai on #$$hash ~ai:conversation:* +ping +get +set +quit
+        EOF
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --user ai ping | grep -qx PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   ai-service:
+    depends_on:
+      ai-redis:
+        condition: service_healthy
     build:
       context: .
       dockerfile: services/ai-service/Dockerfile
     restart: unless-stopped
     environment:
+      REDIS_HOST: ai-redis
+      AI_REDIS_PASSWORD: ${AI_REDIS_PASSWORD:?Set AI_REDIS_PASSWORD in .env}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
       QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
