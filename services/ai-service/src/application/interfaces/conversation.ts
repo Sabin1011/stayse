@@ -1,3 +1,4 @@
+import { draft } from "./booking.js";
 import { z } from "zod";
 import { filters } from "../use-cases/search-properties.js";
 
@@ -6,6 +7,7 @@ export const conversation = z.object({
   dates: z.string().trim().min(1).max(120).optional(),
   ids: z.array(z.string().min(1)).max(3).default([]),
   selected: z.string().optional(),
+  booking: draft.optional(),
 });
 export type Conversation = z.infer<typeof conversation>;
 export const sessionSeconds = 30 * 60;

@@ -41,6 +41,8 @@ export function chatController(chat?: ChatUseCase): RequestHandler {
           while (!token.done) {
             if (typeof token.value === "string") {
               writer.write({ type: "text-delta", id: "reply", delta: token.value });
+            } else if ("quote" in token.value) {
+              writer.write({ type: "data-quote", data: token.value.quote });
             } else {
               writer.write({ type: "data-properties", data: token.value.cards });
             }

@@ -1,3 +1,4 @@
+import { createBookingGateway } from "../gateways/booking.gateway.js";
 import { createConversationStore } from "../conversation-store.js";
 import { createGuestResolver } from "../gateways/guest.gateway.js";
 import type { Embedder } from "../../application/interfaces/property-index.js";
@@ -10,7 +11,7 @@ import { createGroqGateway } from "../llm/groq.gateway.js";
 
 export const chat = env.GROQ_API_KEY && env.AI_REDIS_PASSWORD
   ? new ChatUseCase(
-    createGroqGateway(env.GROQ_API_KEY, env.GROQ_MODEL, fetch, createSearch()),
+    createGroqGateway(env.GROQ_API_KEY, env.GROQ_MODEL, fetch, createSearch(), createBookingGateway(env.BOOKING_SERVICE_URL)),
     createConversationStore(env.REDIS_HOST, env.REDIS_PORT, env.AI_REDIS_PASSWORD),
     createGuestResolver(env.AUTH_SERVICE_URL),
   )

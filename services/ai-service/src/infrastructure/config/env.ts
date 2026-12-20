@@ -4,6 +4,7 @@ export const env = z.object({
   REDIS_HOST: z.string().default("localhost"),
   REDIS_PORT: z.coerce.number().int().positive().default(6379),
   AI_REDIS_PASSWORD: z.string().default(""),
+  BOOKING_SERVICE_URL: z.url().default("http://booking-service:3002"),
   AUTH_SERVICE_URL: z.url().default("http://auth-service:3000"),
   AI_SERVICE_PORT: z.coerce.number().int().min(1).max(65535).default(3004),
   GROQ_API_KEY: z.string().trim().default(""),

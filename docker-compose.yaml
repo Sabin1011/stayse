@@ -316,6 +316,7 @@ services:
       QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
       QDRANT_COLLECTION: ${QDRANT_COLLECTION:-stayse_properties}
       PROPERTIES_SERVICE_URL: http://properties-service:3001
+      BOOKING_SERVICE_URL: http://booking-service:3002
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-Xenova/bge-small-en-v1.5}
       EMBEDDING_CACHE_DIR: /app/.cache/models
       INDEXING_BATCH_SIZE: ${INDEXING_BATCH_SIZE:-16}

@@ -1,21 +1,27 @@
+import type { BookingGateway } from "../../application/interfaces/booking.js";
 import { retrieve } from "./property-tools.js";
 import type { SearchProperties } from "../../application/use-cases/search-properties.js";
 import { createGroq } from "@ai-sdk/groq";
 import { APICallError, streamText } from "ai";
 import { RateLimitError, type LlmGateway } from "../../application/interfaces/llm-gateway.js";
 
-export function createGroqGateway(apiKey: string, model: string, request = fetch, search?: SearchProperties): LlmGateway {
+export function createGroqGateway(apiKey: string, model: string, request = fetch, search?: SearchProperties, booking?: BookingGateway): LlmGateway {
   const groq = createGroq({ apiKey, fetch: request });
   return {
     async *stream(system, message, signal, state) {
       try {
-        const rows = search ? await retrieve(groq(model), search, message, signal, state) : null;
+        const rows = search ? await retrieve(groq(model), search, message, signal, state, booking) : null;
         if (rows === "clarify") {
           yield "Which stay do you mean? Please name it or search again to get a list.";
           return;
         }
         if (rows === "unavailable") {
           yield "I couldn't check the property catalog. Please try again shortly.";
+          return;
+        }
+        if (rows && "reply" in rows) {
+          if ("quote" in rows && rows.quote) yield { quote: rows.quote };
+          yield rows.reply;
           return;
         }
         if (rows && !rows.length) {
