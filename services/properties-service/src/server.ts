@@ -1,3 +1,5 @@
+import { startRelay } from "@stayse/contracts/transactional-email";
+import { flushApprovals } from "./infrastructure/approval-relay.js";
 import "dotenv/config";
 
 import { listenGrpc, shutdownGrpc } from "@stayse/contracts/grpc";
@@ -16,12 +18,14 @@ async function startServer(): Promise<void> {
   const grpc = createPropertiesGrpc(token);
   await listenGrpc(grpc, grpcPort);
 
+  const stopRelay = startRelay(flushApprovals);
   const http = app.listen(PORT, () => {
     console.log(`Properties service running on port ${PORT}`);
   });
   async function shutdown() {
     if (!http.listening) return;
     await Promise.all([new Promise<void>((resolve) => http.close(() => resolve())), shutdownGrpc(grpc)]);
+    await stopRelay();
     await mongoose.disconnect();
   }
   process.once("SIGINT", shutdown);

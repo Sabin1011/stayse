@@ -2,6 +2,8 @@ import "dotenv/config";
 import { z } from "zod";
 
 export const env = z.object({
+  INTERNAL_SERVICE_SECRET: z.string().min(1),
+  AUTH_SERVICE_INTERNAL_URL: z.url().default("http://127.0.0.1:3000/auth"),
   GRPC_PORT: z.coerce.number().int().min(1).max(65535).default(50053),
   AUTH_GRPC_ADDRESS: z.string().min(1).default("127.0.0.1:50051"),
   PROPERTIES_GRPC_ADDRESS: z.string().min(1).default("127.0.0.1:50052"),

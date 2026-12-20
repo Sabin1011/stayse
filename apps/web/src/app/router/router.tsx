@@ -35,6 +35,8 @@ import {
   HostBookingsPage,
   HostBookingDetailsPage,
   AdminDashboardPage,
+  AdminUsersPage,
+  AdminUserDetailsPage,
   AdminHostApplicationsPage,
   AdminHostApplicationDetailsPage,
   AdminPropertiesPage,
@@ -151,6 +153,14 @@ export const router = createBrowserRouter([
               {
                 element: <AdminLayout />,
                 children: [
+                  {
+                    path: "/admin/users",
+                    element: <AdminUsersPage />,
+                  },
+                  {
+                    path: "/admin/users/:userId",
+                    element: <AdminUserDetailsPage />,
+                  },
                   {
                     path: "/admin/dashboard",
                     element: <AdminDashboardPage />,

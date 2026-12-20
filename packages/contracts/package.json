@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./transactional-email": "./dist/transactional-email.js",
     "./grpc": "./dist/grpc.js",
     ".": "./dist/index.js",
     "./rpc/*": "./dist/generated/*.js"

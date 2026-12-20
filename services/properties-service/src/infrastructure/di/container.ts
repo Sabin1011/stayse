@@ -1,3 +1,5 @@
+import { GetUserHosting } from "../../application/use-cases/admin/get-user-hosting.use-case.js";
+import { queueHostApproval } from "../approval-relay.js";
 import { FavoritesUseCase } from "../../application/use-cases/favorites.use-case.js";
 import { MongoFavoriteRepository } from "../repositories/mongo-favorite.repository.js";
 import { createPropertyServer } from "../../presentation/grpc/property.grpc-controller.js";
@@ -171,6 +173,7 @@ export const reviewHostApplicationUseCase =
     hostApplicationRepository,
     hostAccountRepository,
     hostRoleAssigner,
+    queueHostApproval,
   );
 
 export const getAdminHostApplicationDocumentUseCase =
@@ -362,3 +365,5 @@ export const publicPropertyController =
 
 export const authorizeHostMiddleware =
   new AuthorizeHostMiddleware();
+
+export const getUserHosting = new GetUserHosting(propertyRepository, hostApplicationRepository);

@@ -87,6 +87,7 @@ export class PostgresPaymentSettlementRepository
         const confirmed = await client.query(
           `UPDATE bookings
            SET status = 'CONFIRMED',
+               confirmation_pending_at = NOW(),
                expires_at = NULL,
                updated_at = NOW()
            WHERE id = $1
