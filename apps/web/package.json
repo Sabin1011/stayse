@@ -10,16 +10,20 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@ai-sdk/react": "^3.0.354",
     "@hookform/resolvers": "^7.0.1",
     "@reduxjs/toolkit": "^2.13.0",
+    "ai": "6.0.351",
     "axios": "^1.21.0",
     "lucide-react": "^1.66.0",
     "maplibre-gl": "^6.21.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.91.0",
+    "react-markdown": "^10.1.0",
     "react-redux": "^9.3.1",
     "react-router-dom": "^7.18.5",
+    "remark-gfm": "^4.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Demo stay, photo coming soon">
+  <rect width="800" height="500" fill="#f7edef"/>
+  <path d="M342 232v-53l58-46 58 46v53h-42v-36h-32v36z" stroke="#ca3152" stroke-linejoin="round" stroke-width="7" fill="none"/>
+  <g text-anchor="middle" font-family="sans-serif" fill="#573842">
+    <text x="400" y="293" font-size="32" font-weight="bold">Photo coming soon</text>
+    <text x="400" y="335" font-size="22">Stayse demo</text>
+  </g>
+</svg>

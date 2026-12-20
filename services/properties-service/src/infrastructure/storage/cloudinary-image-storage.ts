@@ -24,11 +24,13 @@ export class CloudinaryImageStorage implements ImageStorage {
   async upload(
     file: Buffer,
     folder: string,
+    assetName?: string,
   ): Promise<UploadedImage> {
     return new Promise((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
         {
           folder,
+          ...(assetName ? { public_id: assetName, overwrite: false } : {}),
           resource_type: "image",
         },
         (error, result) => {

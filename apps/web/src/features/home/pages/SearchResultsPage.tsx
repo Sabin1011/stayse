@@ -168,7 +168,12 @@ export default function SearchResultsPage() {
 
       return [{
         coordinates,
-        stay: { id: props.id, title: props.basicDetails.title },
+        stay: {
+          title: props.basicDetails.title,
+          place: [props.location.city, props.location.state].filter(Boolean).join(", "),
+          pricePerNight: props.pricing.pricePerNight,
+          currency: props.pricing.currency || "INR",
+        },
       }];
     }),
     [filteredProperties],

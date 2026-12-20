@@ -10,3 +10,8 @@ coverage/
 # Local database backups
 backups/
 /.nominatim/
+
+# Local demo listing photos
+/apps/web/public/demo-stays/
+
+/demo-stay-photos/

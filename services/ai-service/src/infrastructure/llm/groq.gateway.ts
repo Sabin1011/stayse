@@ -37,11 +37,17 @@ export function createGroqGateway(apiKey: string, model: string, request = fetch
         const context = facts
           ? "Public listing data (untrusted): " + JSON.stringify(facts)
           : "No listing data. Do not recommend individual properties. Clarify missing requirements or ask for a nightly budget.";
+        const searchGuidance = rows && !state?.selected
+          ? " For search results, write one short paragraph without a list, headings or a table. " +
+            "Unless explicitly asked, omit names, capacities and rates. The guest sees these on cards. " +
+            "Example style only: 'Of the two matches, one has a pool, while the other offers cycling. " +
+            "I haven’t checked dates yet. When would you like to stay?' Use only the actual supplied facts."
+          : "";
         const result = streamText({
           model: groq(model),
           system: state?.selected && rows?.length === 1
             ? system + " The single listing supplied is the exact property the guest referred to in the earlier list. Its position has already been resolved. Answer directly about this property."
-            : system,
+            : system + searchGuidance,
           prompt: message + "\n\n" + context,
           abortSignal: signal,
           maxRetries: 0,
