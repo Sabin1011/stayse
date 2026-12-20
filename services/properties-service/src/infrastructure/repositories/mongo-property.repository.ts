@@ -274,6 +274,7 @@ async updateReview(
     {
       $set: {
         updatedAt: new Date(Math.max(Date.now(), (expectedUpdatedAt?.getTime() ?? 0) + 1)),
+        ...(!revisionId && property.props.status === PropertyStatus.PUBLISHED && { approvalPendingAt: new Date() }),
         ...(revisionId
           ? normalizePropertyPersistenceData(PropertyMapper.toPersistence(property))
           : { status: property.props.status, review: property.props.review ?? null }),

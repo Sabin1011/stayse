@@ -13,6 +13,7 @@ import {
 interface PropertyDocument {
   houseRules?: HouseRules | null | undefined;
   complaintPolicies?: ComplaintPolicy[] | undefined;
+  approvalPendingAt?: Date;
   hostId: string;
 
   basicDetails: {
@@ -380,6 +381,7 @@ const propertyRevisionSchema = new Schema(
 
 const propertySchema = new Schema(
   {
+    approvalPendingAt: { type: Date, sparse: true, index: true, select: false },
     hostId: {
       type: String,
       required: true,

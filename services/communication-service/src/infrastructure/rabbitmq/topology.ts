@@ -14,7 +14,7 @@ export const communicationTopology: Topology = {
       "booking.*", "payment.*", "refund.*", "property.*", "host.application.*", "message.created",
     ],
     "communication.emails": [
-      "booking.confirmed", "booking.cancelled", "refund.completed", "payment.failed",
+      "booking.confirmed", "property.approved", "booking.cancelled", "refund.completed", "payment.failed",
       "user.registered", "user.password.changed", "host.application.approved",
       "host.application.rejected", "message.unread.reminder",
     ],

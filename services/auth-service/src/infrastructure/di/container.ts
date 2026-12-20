@@ -1,3 +1,5 @@
+import { ManageUsers } from "../../application/use-cases/manage-users.use-case.js";
+import { PostgresAdminUsers } from "../database/postgres/repositories/postgres-admin-users.repository.js";
 import { createUserServer } from "../../presentation/grpc/user.grpc-controller.js";
 import { RegisterUser } from "../../application/use-cases/register-user.use-case.js";
 import { SendEmailVerificationOtp } from "../../application/use-cases/send-email-verification-otp.use-case.js";
@@ -68,7 +70,8 @@ import { VerifyEmailChangeOtp } from "../../application/use-cases/verify-email-c
 import { RequestEmailChangeOtpController } from "../../presentation/http/controllers/request-email-change-otp.controller.js";
 import { VerifyEmailChangeOtpController } from "../../presentation/http/controllers/verify-email-change-otp.controller.js";
 
-const userRepository = new PostgresUserRepository(postgresPool);
+export const userRepository = new PostgresUserRepository(postgresPool);
+export const manageUsers = new ManageUsers(new PostgresAdminUsers(postgresPool));
 export const createAuthGrpc = (token: string) => createUserServer(userRepository, token);
 
 const externalIdentityRepository =

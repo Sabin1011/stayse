@@ -249,6 +249,8 @@ services:
       communication-db-setup:
         condition: service_completed_successfully
     environment:
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?Set INTERNAL_SERVICE_SECRET}
+      AUTH_SERVICE_INTERNAL_URL: http://auth-service:3000/auth
       DB_HOST: postgres
       DB_PORT: 5432
       RABBITMQ_HOST: rabbitmq

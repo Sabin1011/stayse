@@ -29,6 +29,7 @@ export class ReviewHostApplicationUseCase {
     private readonly hostApplicationRepository: HostApplicationRepository,
     private readonly hostAccountRepository: HostAccountRepository,
     private readonly hostRoleAssigner: HostRoleAssigner,
+    private readonly queueApproval: (applicationId: string) => Promise<void>,
   ) {}
 
   async execute(input: ReviewHostApplicationInput) {
@@ -55,6 +56,7 @@ export class ReviewHostApplicationUseCase {
         application.props.hostId,
       );
 
+      await this.queueApproval(input.applicationId);
       return this.toResponse(application, hostAccount.id);
     }
 
@@ -97,6 +99,7 @@ export class ReviewHostApplicationUseCase {
         updatedApplication.props.hostId,
       );
 
+      await this.queueApproval(input.applicationId);
       return this.toResponse(
         updatedApplication,
         hostAccount.id,

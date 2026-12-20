@@ -123,3 +123,6 @@ export const TripDetailsPage = lazy(
   () => import("../../features/booking/pages/TripDetailsPage")
 );
 
+
+export const AdminUsersPage = lazy(() => import("../../features/admin/pages/AdminUsersPage"));
+export const AdminUserDetailsPage = lazy(() => import("../../features/admin/pages/AdminUserDetailsPage"));

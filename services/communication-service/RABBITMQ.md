@@ -27,9 +27,24 @@ open `stayse.events` and expand Bindings. Check Queues and Streams for
 Host ports are loopback-only and can be changed with `RABBITMQ_PORT`
 and `RABBITMQ_MANAGEMENT_PORT`.
 
-The API declares queues but has no business subscriptions yet. The dashboard
-should show zero application consumers. Avoid publishing sample messages to
-durable application queues. The tests create and remove separate resources.
+The Communication service consumes `communication.emails`. Apply
+`services/booking-service/database/migrations/003_confirmation_events.sql`
+to the booking database before upgrading Booking. Set the shared
+`INTERNAL_SERVICE_SECRET` and Auth's `MAIL_*` settings in the root .env.
+Rebuild Auth, Communication, Properties and Booking and reload Nginx.
+
+Every five seconds Booking and Properties forward pending events over
+authenticated HTTP to Communication. The source clears its pending marker
+after RabbitMQ confirms publication. Booking looks up the published listing
+for the title and host. An unavailable listing leaves the event pending.
+Only the original property approval triggers email. Host approval waits for
+role assignment. Repeat APPROVE to recover an interrupted role assignment.
+
+Auth resolves the recipient's verified address and sends plain text via SMTP.
+The delivery table stores the account ID as recipient. A sent record suppresses
+duplicates. A crash after SMTP acceptance and before commit can repeat an email.
+Inspect communication.emails.dlq for failed events. Other email types have
+no template yet and go to the dead-letter queue.
 
 ## 3. Follow one delivery
 

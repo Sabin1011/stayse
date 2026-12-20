@@ -14,6 +14,8 @@ import {
 interface HostApplicationDocument {
   _id?: Types.ObjectId;
 
+  approvalPendingAt?: Date;
+  approvalPublished?: boolean;
   hostId: string;
 
   verificationType: VerificationType;
@@ -196,6 +198,8 @@ const applicationHistorySchema = new Schema(
 const hostApplicationSchema =
   new Schema<HostApplicationDocument>(
     {
+      approvalPendingAt: { type: Date, sparse: true, index: true, select: false },
+      approvalPublished: { type: Boolean, select: false },
       hostId: {
         type: String,
         required: true,

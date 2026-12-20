@@ -1,3 +1,4 @@
+import { authMailer, emailSubscription } from "./infrastructure/email-subscription.js";
 import { listenGrpc, shutdownGrpc } from "@stayse/contracts/grpc";
 import { createCommunicationServer } from "./presentation/grpc/communication.grpc-controller.js";
 import { createDirectory } from "./infrastructure/di/container.js";
@@ -9,7 +10,9 @@ import { RedisCache } from "./infrastructure/redis/redis-cache.js";
 
 import { Broker, brokerOptions } from "./infrastructure/rabbitmq/broker.js";
 
-const broker = new Broker(brokerOptions(env.RABBITMQ_HOST, env.RABBITMQ_PORT, env.RABBITMQ_PASSWORD));
+const broker = new Broker(brokerOptions(env.RABBITMQ_HOST, env.RABBITMQ_PORT, env.RABBITMQ_PASSWORD), [
+  emailSubscription(postgresPool, authMailer(env.AUTH_SERVICE_INTERNAL_URL, env.INTERNAL_SERVICE_SECRET)),
+]);
 broker.start();
 const cache = new RedisCache({
   host: env.REDIS_HOST,
@@ -31,6 +34,7 @@ const server = createServer(createApp(
   async () => !shuttingDown && databaseReady(),
   () => cache.isConnected(),
   () => broker.isConnected(),
+  { secret: env.INTERNAL_SERVICE_SECRET, publisher: broker },
 ));
 
 server.listen(env.PORT, "0.0.0.0", () => {
