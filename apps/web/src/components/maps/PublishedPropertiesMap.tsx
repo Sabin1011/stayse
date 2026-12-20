@@ -1,11 +1,10 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { LngLat, LngLatBounds, Map, Marker, NavigationControl } from "maplibre-gl";
+import { useEffect, useRef, useState } from "react";
+import { LngLat, LngLatBounds, Map, Marker, NavigationControl, Popup } from "maplibre-gl";
 import { propertyMapStyle } from "./propertyMap";
 
 interface PublishedPropertyPin {
   coordinates: [number, number];
-  stay?: { id: string; title: string };
+  stay?: { title: string; place: string; pricePerNight: number; currency: string };
 }
 
 interface PublishedPropertiesMapProps {
@@ -21,8 +20,6 @@ export default function PublishedPropertiesMap({
   heightClassName = "h-72",
   onSearchArea,
 }: PublishedPropertiesMapProps) {
-  const navigate = useNavigate();
-  const openStay = useEffectEvent((url: string) => void navigate(url));
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<Map | null>(null);
   const initialViewSet = useRef(false);
@@ -90,33 +87,47 @@ export default function PublishedPropertiesMap({
       }
     }
 
+    let activePopup: Popup | undefined;
     const markers = pins.map(({ coordinates, stay }) => {
       if (!stay) {
         return new Marker().setLngLat(coordinates).addTo(instance);
       }
 
-      const url = `/stays/${encodeURIComponent(stay.id)}`;
-      const link = document.createElement("a");
-      link.href = url;
-      link.title = stay.title;
-      link.setAttribute("aria-label", `View ${stay.title}`);
-      link.className = "grid size-8 place-items-center rounded-full border-2 border-white bg-primary shadow-lg hover:z-10 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+      const pin = document.createElement("button");
+      pin.type = "button";
+      pin.setAttribute("aria-label", `Show details for ${stay.title}`);
+      pin.setAttribute("aria-expanded", "false");
+      pin.className = "grid size-8 place-items-center rounded-full border-2 border-white bg-primary shadow-lg hover:z-10 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
       const dot = document.createElement("span");
       dot.className = "size-2.5 rounded-full bg-on-primary";
-      link.append(dot);
-      link.addEventListener("click", (event) => {
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      pin.append(dot);
 
-        event.preventDefault();
-        openStay(url);
-      });
-
-      return new Marker({ element: link, subpixelPositioning: true })
+      const marker = new Marker({ element: pin, subpixelPositioning: true })
         .setLngLat(coordinates)
         .addTo(instance);
+      pin.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const wasOpen = pin.getAttribute("aria-expanded") === "true";
+        activePopup?.remove();
+        if (wasOpen) return;
+
+        const popup = new Popup({ offset: 18, maxWidth: "min(240px, 75vw)", className: "stay-popup" })
+          .setLngLat(marker.getLngLat())
+          .setDOMContent(staySummary(stay));
+        popup.on("close", () => {
+          pin.setAttribute("aria-expanded", "false");
+          activePopup = undefined;
+        });
+        pin.setAttribute("aria-expanded", "true");
+        activePopup = popup.addTo(instance);
+      });
+      return marker;
     });
 
-    return () => markers.forEach((marker) => marker.remove());
+    return () => {
+      activePopup?.remove();
+      markers.forEach((marker) => marker.remove());
+    };
   }, [pins]);
 
   function searchArea() {
@@ -151,4 +162,22 @@ export default function PublishedPropertiesMap({
       )}
     </div>
   );
+}
+
+function staySummary(stay: NonNullable<PublishedPropertyPin["stay"]>) {
+  const summary = document.createElement("div");
+  summary.className = "space-y-1 px-1 pr-5 text-sm text-gray-900 [overflow-wrap:anywhere]";
+  const title = document.createElement("strong");
+  title.textContent = stay.title;
+  const place = document.createElement("p");
+  place.className = "text-xs text-gray-600";
+  place.textContent = stay.place;
+  const price = document.createElement("p");
+  price.className = "font-semibold";
+  const amount = new Intl.NumberFormat("en-IN", {
+    style: "currency", currency: stay.currency, minimumFractionDigits: 0,
+  }).format(stay.pricePerNight);
+  price.textContent = `${amount} / night`;
+  summary.append(title, place, price);
+  return summary;
 }

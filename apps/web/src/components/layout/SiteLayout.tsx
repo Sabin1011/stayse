@@ -1,3 +1,4 @@
+import ChatWidget from "../../features/ai-assistant/ChatWidget";
 import { FavoritesContext, useFavoritesList } from "../../features/favorites/useFavorites";
 import LoginDialog from "../../features/auth/components/LoginDialog";
 import { LoginPromptContext } from "../../features/auth/hooks/useLoginPrompt";
@@ -47,6 +48,9 @@ export default function SiteLayout() {
     <LoginPromptContext.Provider value={requestLogin}>
       <div className="min-h-screen bg-background">
         <SiteNavbar />
+        {(["/", "/search"].includes(pathname) || pathname.startsWith("/stays/")) && (
+          <ChatWidget key={signedIn ? user?.id : "anonymous"} />
+        )}
 
         <ErrorBoundary key={pathname}>
           <Suspense fallback={<PageLoader />}>

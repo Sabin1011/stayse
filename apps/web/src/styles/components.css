@@ -98,3 +98,22 @@ body,
     transition-duration: 0.01ms !important;
   }
 }
+
+.stay-popup.maplibregl-popup {
+  z-index: 11;
+}
+
+.stay-popup .maplibregl-popup-content {
+  border-radius: 14px;
+  padding: 14px 12px;
+  color: #222125;
+  font-family: Inter, sans-serif;
+  box-shadow: 0 4px 20px rgb(0 0 0 / 18%);
+}
+
+.stay-popup .maplibregl-popup-close-button {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 20px;
+}

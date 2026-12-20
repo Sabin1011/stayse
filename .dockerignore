@@ -10,3 +10,6 @@
 **/npm-debug.log
 **/.pnpm-store
 .nominatim
+
+demo-stay-photos
+apps/web/public/demo-stays

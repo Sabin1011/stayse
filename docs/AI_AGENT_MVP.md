@@ -7,9 +7,9 @@
 | Field | Last known state |
 |---|---|
 | Starting point | `week-3` at `9fa0ec8` |
-| Completed | Steps 1–5 implemented on `feature/ai-booking-tools` from `250572f`. |
-| Next | Smoke-test the new tool with live Groq and local listings before the chat UI in step 6. |
-| Last checks | AI build, strict test type-check, 20 tests and Compose validation passed. Both inventory modes matched the Stayse booking use cases with fixture repositories. Groq calls were mocked for step 5. |
+| Completed | Steps 1–6 implemented. Chat widget on `feature/ai-chat-widget` from `ddcaa15`. |
+| Next | After integration, start step 7 on `feature/ai-checkout-handoff`. |
+| Last checks | Web build and changed-file lint passed. Desktop and mobile Chrome passed with simulated streams, including retry. Live desktop Groq search and follow-up returned a ₹22,000 quote after rebuilding the local AI service. Full web lint reported 7 errors and 6 warnings in unrelated files. |
 | Prerequisites to verify | Docker, pnpm, Groq key, published test listings with inventory, guest login and Razorpay test mode |
 
 Update this table after each work block with the active branch, last completed task, exact checks and results, blockers and next action. Keep secrets out of this file. Mark a step complete only after its acceptance check passes.
@@ -134,9 +134,11 @@ For a smoke test, search for stays, then ask “Is the first one available tomor
 ### 6. Chat interface • 2.5 hours
 Branch `feature/ai-chat-widget`
 
-- [ ] Build React components in `apps/web/src/features/ai-assistant/`. Use `@ai-sdk/react` with the agreed stream format. Keep API integration in `src/services/api/` and follow the shared Axios/auth conventions.
-- [ ] Render chat, loading, retry, no results, property cards, detail links and quote cards. Keep the card order consistent with Redis.
-- [ ] **Check** — Exercise the full search and follow-up flow on desktop and mobile. Test a failed request and retry.
+- [x] Build React components in `apps/web/src/features/ai-assistant/`. Use `@ai-sdk/react` with the agreed stream format. Keep API integration in `src/services/api/` and follow the shared Axios/auth conventions.
+- [x] Render chat, loading, retry, no results, property cards, detail links and quote cards. Keep the card order consistent with Redis.
+- [x] **Check** — Exercise the full search and follow-up flow on desktop and mobile. Test a failed request and retry.
+
+Open **Ask Stayse** on the home, search or stay details page. Search for stays in Munnar for two, then ask for a total for the first listing with explicit future dates. Verify the quote card matches the response and that **View stay** opens that listing. The transcript stays in memory across these public routes and resets on account change or reload. The server keeps its own session cookie and Redis context.
 
 ### 7. Checkout handoff • 1.5 hours
 Branch `feature/ai-checkout-handoff`
