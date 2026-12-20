@@ -79,8 +79,10 @@ test("follow-ups retain constraints, refresh ordered selections and clear stale 
     ["searchProperties", { destination: "Munnar", preferences: "quiet", dates: "next weekend" }],
     ["searchProperties", { maxPrice: 5000 }],
     ["searchProperties", { amenities: ["pool"] }],
+    ["previousProperty", { position: 2 }],
     ["previousProperty", {}],
     ["searchProperties", { maxPrice: 10 }],
+    ["previousProperty", { position: 2 }],
     ["searchProperties", { reset: true, guests: 2 }],
   ];
   let requests = 0;
@@ -110,7 +112,7 @@ test("follow-ups retain constraints, refresh ordered selections and clear stale 
   await turn("quiet stays in Munnar next weekend");
   await turn("under 5000");
   const cards = await turn("with a pool");
-  assert.ok(cards && typeof cards !== "string");
+  assert.ok(cards && typeof cards !== "string" && "cards" in cards);
   assert.deepEqual(state.ids, cards.cards.map(card => card.propertyId));
   assert.deepEqual(state.ids, [second.propertyId, listing.propertyId]);
   assert.deepEqual(state.filters, { destination: "Munnar", preferences: "quiet", maxPrice: 5000, amenities: ["pool"] });
@@ -126,5 +128,5 @@ test("follow-ups retain constraints, refresh ordered selections and clear stale 
   await turn("start over for two");
   assert.deepEqual(state.filters, { guests: 2 });
   assert.equal(state.dates, undefined);
-  assert.equal(requests, 12);
+  assert.equal(requests, 14);
 });

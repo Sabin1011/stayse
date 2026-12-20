@@ -7,9 +7,9 @@
 | Field | Last known state |
 |---|---|
 | Starting point | `week-3` at `9fa0ec8` |
-| Completed | Steps 1–4 implemented on `feature/ai-conversation-memory` from `c07728e`. |
-| Next | After integration, start step 5 on `feature/ai-booking-tools`. Validate dates and fetch live inventory and quotes. |
-| Last checks | AI build, strict test type-check, 16 tests, Compose validation, Docker build, Nginx validation and live Groq follow-ups passed. Account switching tested with mock authentication. |
+| Completed | Steps 1–5 implemented on `feature/ai-booking-tools` from `250572f`. |
+| Next | Smoke-test the new tool with live Groq and local listings before the chat UI in step 6. |
+| Last checks | AI build, strict test type-check, 20 tests and Compose validation passed. Both inventory modes matched the Stayse booking use cases with fixture repositories. Groq calls were mocked for step 5. |
 | Prerequisites to verify | Docker, pnpm, Groq key, published test listings with inventory, guest login and Razorpay test mode |
 
 Update this table after each work block with the active branch, last completed task, exact checks and results, blockers and next action. Keep secrets out of this file. Mark a step complete only after its acceptance check passes.
@@ -122,10 +122,14 @@ The live fixture returned two Munnar stays. The second was Cozy Mountain View Co
 ### 5. Availability and quotes • 2 hours
 Branch `feature/ai-booking-tools`
 
-- [ ] Ask for missing dates, guest count and room selection when needed. Resolve relative dates to explicit calendar dates. Validate dates, room type and quantity.
-- [ ] Call `GET /api/bookings/inventory/:propertyId` and `GET /api/bookings/availability` for a bounded shortlist. Use returned currency and minor-unit totals. Never calculate a payable price in the LLM.
-- [ ] Return a booking summary for review. Verify how extra guest charges are handled. The property model has extra guest fields while the inspected booking calculation uses nightly subtotal plus cleaning fee.
-- [ ] **Check** — Compare quotes with Stayse for entire-property and room-type fixtures. Test invalid dates, sold-out stays and a changed guest count. Confirm no booking was written.
+- [x] Ask for missing dates, guest count and room selection when needed. Resolve relative dates to explicit calendar dates. Validate dates, room type and quantity.
+- [x] Call `GET /api/bookings/inventory/:propertyId` and `GET /api/bookings/availability` for a bounded shortlist. Use returned currency and minor-unit totals. Never calculate a payable price in the LLM.
+- [x] Return a booking summary for review. Verify how extra guest charges are handled. The property model has extra guest fields while the inspected booking calculation uses nightly subtotal plus cleaning fee.
+- [x] **Check** — Compare quotes with Stayse for entire-property and room-type fixtures. Test invalid dates, sold-out stays and a changed guest count. Confirm no booking was written.
+
+The agent uses one `checkAvailability` tool for both availability and quotes. It checks one selected listing at a time using the booking service's internal GET routes. The chat stream emits `data-quote` only for available stays. The booking service returns the nightly subtotal plus cleaning fee, with no separate tax or extra-guest line. Inventory resolution can initialize an inventory row. The tool never creates a hold, reservation or payment.
+
+For a smoke test, search for stays, then ask “Is the first one available tomorrow for two nights for two guests?” using the same chat cookie. For room inventory, supply the exact room name and quantity when prompted. Change the guest count and compare each quote with the booking API. Relative dates use Asia/Kolkata.
 
 ### 6. Chat interface • 2.5 hours
 Branch `feature/ai-chat-widget`
