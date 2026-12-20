@@ -7,9 +7,9 @@
 | Field | Last known state |
 |---|---|
 | Starting point | `week-3` at `9fa0ec8` |
-| Completed | Steps 1–6 implemented. Chat widget on `feature/ai-chat-widget` from `ddcaa15`. |
-| Next | After integration, start step 7 on `feature/ai-checkout-handoff`. |
-| Last checks | Web build and changed-file lint passed. Desktop and mobile Chrome passed with simulated streams, including retry. Live desktop Groq search and follow-up returned a ₹22,000 quote after rebuilding the local AI service. Full web lint reported 7 errors and 6 warnings in unrelated files. |
+| Completed | Steps 1–6 complete. Step 7 implemented on `feature/ai-checkout-handoff` from `d1077d3`. Provider test-mode acceptance remains open. |
+| Next | Run checkout with a signed-in test guest and Razorpay test-mode success and failure. Then proceed to step 8. |
+| Last checks | Web and booking builds, changed-file lint, checkout tests and booking tests passed. Chrome covered simulated login, multiple rooms, changed prices, double clicks, expired availability, back navigation and simulated payment responses. Live local chat and availability returned a matching ₹6,650 total through checkout review. |
 | Prerequisites to verify | Docker, pnpm, Groq key, published test listings with inventory, guest login and Razorpay test mode |
 
 Update this table after each work block with the active branch, last completed task, exact checks and results, blockers and next action. Keep secrets out of this file. Mark a step complete only after its acceptance check passes.
@@ -143,10 +143,18 @@ Open **Ask Stayse** on the home, search or stay details page. Search for stays i
 ### 7. Checkout handoff • 1.5 hours
 Branch `feature/ai-checkout-handoff`
 
-- [ ] Require a user click on “Continue to checkout”. Recheck availability and flag any price change. Preserve the selection through guest sign-in.
-- [ ] Reuse `apps/web/src/features/home/pages/StayDetailsPage.tsx` navigation and `apps/web/src/features/booking/pages/BookingCheckoutPage.tsx`. Current navigation passes `propertyId`, `checkIn`, `checkOut`, `guestCount` to `/checkout`. Verify room type and quantity survive checkout before enabling those options. Route unsupported cases to listing details.
-- [ ] Leave booking creation, payment and verification to existing checkout. Never pass credentials or payment data to the model.
+- [x] Require a user click on “Continue to checkout”. Recheck availability and flag any price change. Preserve the selection through guest sign-in.
+- [x] Reuse `apps/web/src/features/home/pages/StayDetailsPage.tsx` navigation and `apps/web/src/features/booking/pages/BookingCheckoutPage.tsx`. Both paths pass `propertyId`, `checkIn`, `checkOut`, `guestCount`, `quantity` and optional `roomTypeId` to `/checkout`. Route unsupported cases to listing details.
+- [x] Leave booking creation, payment and verification to existing checkout. Never pass credentials or payment data to the model.
 - [ ] **Check** — Test guest login, back navigation, double clicks, expired availability and Razorpay test-mode success/failure. Report payment as confirmed only after backend verification.
+
+Checkout fetches fresh availability and resolves room names from current inventory. The previous quote travels in router state for comparison. Price changes require acceptance. A later price change during confirmation returns `PRICE_CHANGED` before creating the payment hold. The server calculates all amounts. Browser checks used mocked login and Razorpay, with no real booking or payment. Seven scenarios passed, including retry after failed verification without a second order, and a refund-required response without false confirmation. One live chat run timed out waiting for a quote card. Two subsequent runs reached guest login, with the automated run matching ₹6,650 on checkout. The initial timeout cause is unknown.
+
+Run the checkout tests from the repository root using the booking workspace's existing TypeScript loader.
+
+```sh
+pnpm --filter booking-service exec node --import tsx --test ../../apps/web/src/features/booking/checkout.test.ts src/application/use-cases/bookings/create-booking.use-case.test.ts
+```
 
 ### 8. Regression checks and demo • 2 hours
 Branch `feature/ai-mvp-verification`

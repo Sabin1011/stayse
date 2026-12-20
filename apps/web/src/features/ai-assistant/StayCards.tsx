@@ -1,3 +1,4 @@
+import { checkoutPath } from "../booking/checkout";
 import { ArrowUpRight, CalendarCheck, House } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { StayCard, StayQuote } from "../../services/api/assistantApi";
@@ -30,6 +31,7 @@ export function StayResults({ stays, close }: { stays: StayCard[]; close: () => 
 
 export function QuoteCard({ quote, close }: { quote: StayQuote; close: () => void }) {
   const { pricing, guestCount, nights } = quote;
+  const destination = Boolean(quote.roomName) === Boolean(quote.roomTypeId) ? checkoutPath(quote) : null;
   const money = (value: number) => formatTripAmount(value, pricing.currency);
   return (
     <article className="space-y-3 rounded-2xl border border-border bg-surface p-4">
@@ -46,6 +48,12 @@ export function QuoteCard({ quote, close }: { quote: StayQuote; close: () => voi
         <div className="flex justify-between"><dt>Cleaning fee</dt><dd>{money(pricing.cleaningFeeMinor)}</dd></div>
         <div className="flex justify-between border-t border-border pt-2 font-bold"><dt>Total</dt><dd>{money(pricing.totalAmountMinor)}</dd></div>
       </dl>
+      {destination && (
+        <Link to={destination} state={{ quotedPricing: pricing }} onClick={close}
+          className="block rounded-xl bg-primary px-4 py-3 text-center font-semibold text-on-primary hover:bg-primary-hover">
+          Continue to checkout
+        </Link>
+      )}
       <Link className="inline-flex items-center gap-1 font-semibold text-primary hover:underline" to={"/stays/" + quote.propertyId} onClick={close}>
         View stay <ArrowUpRight size={16} />
       </Link>

@@ -1,3 +1,4 @@
+import { checkoutPath } from "../../booking/checkout";
 import { describeHouseRules } from "../../host/propertyPolicies";
 
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -169,14 +170,8 @@ export default function StayDetailsPage() {
       return;
     }
 
-    const params = new URLSearchParams({
-      propertyId,
-      checkIn,
-      checkOut,
-      guestCount: String(guestCount),
-    });
-
-    navigate(`/checkout?${params.toString()}`);
+    const destination = checkoutPath(availability);
+    if (destination) navigate(destination, { state: { quotedPricing: availability.pricing } });
   };
 
   // Loading state

@@ -1,6 +1,6 @@
 
-import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   CalendarDays,
@@ -10,12 +10,15 @@ import {
   Users,
 } from "lucide-react";
 
+import { parseCheckout, priceChanged, quotedPricing } from "../checkout";
+import { formatTripAmount } from "../tripFormatting";
 import SiteFooter from "../../home/components/SiteFooter";
 
 import { getPublishedPropertyById } from "../../../services/api/propertyApi";
 
 import {
   checkBookingAvailability,
+  getBookingRoomName,
   createBooking,
   createPaymentOrder,
   verifyBookingPayment,
@@ -125,12 +128,21 @@ function loadRazorpayScript(): Promise<boolean> {
 
 export default function BookingCheckoutPage() {
   const [searchParams] = useSearchParams();
+  const { key, state } = useLocation();
+  const selection = useMemo(() => parseCheckout(searchParams), [searchParams]);
+  const quote = quotedPricing.safeParse(state?.quotedPricing);
+  return <Checkout key={key} selection={selection} quote={quote.data} />;
+}
 
-  const propertyId = searchParams.get("propertyId") || "";
-  const checkIn = searchParams.get("checkIn") || "";
-  const checkOut = searchParams.get("checkOut") || "";
-  const guestCount = Number(searchParams.get("guestCount"));
-
+function Checkout({ selection, quote }: {
+  selection: ReturnType<typeof parseCheckout>;
+  quote?: ReturnType<typeof quotedPricing.parse>;
+}) {
+  const propertyId = selection?.propertyId;
+  const [roomName, setRoomName] = useState<string>();
+  const [acceptedPrice, setAcceptedPrice] = useState(false);
+  const [stalePrice, setStalePrice] = useState(false);
+  const creating = useRef(false);
   const [property, setProperty] = useState<PropertyRecord | null>(null);
 
   const [availability, setAvailability] =
@@ -160,7 +172,7 @@ export default function BookingCheckoutPage() {
     null,
   );
 
-  const pendingFailureResponseRef = useRef<{
+  const [pendingFailureResponse, setPendingFailureResponse] = useState<{
     razorpay_order_id: string;
     razorpay_payment_id: string;
   } | null>(null);
@@ -169,24 +181,16 @@ export default function BookingCheckoutPage() {
   const idempotencyKeyRef = useRef<string | null>(null);
 
   // Retain a successful Razorpay response if verification fails.
-  const pendingPaymentResponseRef =
-    useRef<RazorpaySuccessResponse | null>(null);
-
-  const validRequest =
-    /^[a-fA-F0-9]{24}$/.test(propertyId) &&
-    /^\d{4}-\d{2}-\d{2}$/.test(checkIn) &&
-    /^\d{4}-\d{2}-\d{2}$/.test(checkOut) &&
-    checkOut > checkIn &&
-    Number.isInteger(guestCount) &&
-    guestCount >= 1;
+  const [pendingPaymentResponse, setPendingPaymentResponse] =
+    useState<RazorpaySuccessResponse | null>(null);
 
   useEffect(() => {
     let active = true;
 
     const loadCheckout = async () => {
-      if (!validRequest) {
+      if (!selection) {
         setError(
-          "Your booking details are invalid. Please select your dates again.",
+          "Your booking details are invalid or the dates have passed. Please select your stay again.",
         );
         setIsLoading(false);
         return;
@@ -196,22 +200,24 @@ export default function BookingCheckoutPage() {
         setIsLoading(true);
         setError(null);
 
-        const [propertyResponse, availabilityResponse] = await Promise.all([
-          getPublishedPropertyById(propertyId),
-
-          checkBookingAvailability({
-            propertyId,
-            checkIn,
-            checkOut,
-            guestCount,
-            quantity: 1,
-          }),
+        const [propertyResponse, { availability: live }, name] = await Promise.all([
+          getPublishedPropertyById(selection.propertyId),
+          checkBookingAvailability(selection),
+          selection.roomTypeId ? getBookingRoomName(selection.propertyId, selection.roomTypeId) : undefined,
         ]);
 
         if (!active) return;
-
+        if (propertyResponse.property.props.id !== selection.propertyId ||
+            live.propertyId !== selection.propertyId || live.roomTypeId !== (selection.roomTypeId ?? null) ||
+            live.quantity !== selection.quantity || live.guestCount !== selection.guestCount ||
+            live.checkIn !== selection.checkIn || live.checkOut !== selection.checkOut ||
+            (selection.roomTypeId && !name)) {
+          setError("The stay or room selection has changed. Please choose it again.");
+          return;
+        }
+        setRoomName(name);
         setProperty(propertyResponse.property);
-        setAvailability(availabilityResponse.availability);
+        setAvailability(live);
       } catch (err) {
         if (!active) return;
 
@@ -239,7 +245,7 @@ export default function BookingCheckoutPage() {
     return () => {
       active = false;
     };
-  }, [propertyId, checkIn, checkOut, guestCount, validRequest]);
+  }, [selection]);
 
   const formatPrice = (amountMinor: number) => {
     return new Intl.NumberFormat("en-IN", {
@@ -259,22 +265,19 @@ export default function BookingCheckoutPage() {
 
   const nights = availability?.nights ?? 0;
 
+  const changed = quote && availability && priceChanged(quote, availability.pricing);
   const handleCreateBooking = async () => {
-    if (!availability?.isAvailable || !property) return;
+    if (!selection || !availability?.isAvailable || !property || booking || creating.current ||
+        stalePrice || (changed && !acceptedPrice)) return;
+    creating.current = true;
 
     try {
       setIsCreatingBooking(true);
       setBookingError(null);
 
       const response = await createBooking({
-        propertyId,
-        checkIn,
-        checkOut,
-        guestCount,
-        quantity: availability.quantity,
-        ...(availability.roomTypeId
-          ? { roomTypeId: availability.roomTypeId }
-          : {}),
+        ...selection,
+        expectedPricing: availability.pricing,
       });
 
       setBooking(response.booking);
@@ -283,11 +286,13 @@ export default function BookingCheckoutPage() {
         response?: {
           status?: number;
           data?: {
+            code?: string;
             message?: string;
           };
         };
       };
 
+      if (apiError.response?.data?.code === "PRICE_CHANGED") setStalePrice(true);
       if (apiError.response?.status === 401) {
         setBookingError("Your session has expired. Please sign in again.");
       } else {
@@ -297,6 +302,7 @@ export default function BookingCheckoutPage() {
         );
       }
     } finally {
+      creating.current = false;
       setIsCreatingBooking(false);
     }
   };
@@ -306,7 +312,8 @@ export default function BookingCheckoutPage() {
   ) => {
     if (!booking?.props.id || isVerifyingPayment) return;
 
-    pendingPaymentResponseRef.current = response;
+    setIsOpeningPayment(false);
+    setPendingPaymentResponse(response);
 
     try {
       setIsVerifyingPayment(true);
@@ -322,7 +329,7 @@ export default function BookingCheckoutPage() {
 
       if (verification.outcome === "CONFIRMED") {
         setVerifiedPaymentId(verification.paymentId);
-        pendingPaymentResponseRef.current = null;
+        setPendingPaymentResponse(null);
         idempotencyKeyRef.current = null;
       } else {
         setPaymentError(
@@ -348,7 +355,7 @@ export default function BookingCheckoutPage() {
   };
 
   const handleRetryPaymentVerification = async () => {
-    const pendingResponse = pendingPaymentResponseRef.current;
+    const pendingResponse = pendingPaymentResponse;
 
     if (!pendingResponse || isVerifyingPayment) return;
 
@@ -363,7 +370,7 @@ export default function BookingCheckoutPage() {
       return;
     }
 
-    pendingFailureResponseRef.current = input;
+    setPendingFailureResponse(input);
 
     try {
       setIsRecordingPaymentFailure(true);
@@ -371,7 +378,7 @@ export default function BookingCheckoutPage() {
 
       await recordBookingPaymentFailure(booking.props.id, input);
 
-      pendingFailureResponseRef.current = null;
+      setPendingFailureResponse(null);
 
       // A new payment attempt must receive a new idempotency key.
       idempotencyKeyRef.current = null;
@@ -398,7 +405,7 @@ export default function BookingCheckoutPage() {
   };
 
   const handleRetryPaymentFailureRecording = async () => {
-    const pendingFailure = pendingFailureResponseRef.current;
+    const pendingFailure = pendingFailureResponse;
 
     if (!pendingFailure || isRecordingPaymentFailure) {
       return;
@@ -414,8 +421,8 @@ export default function BookingCheckoutPage() {
       isVerifyingPayment ||
       isRecordingPaymentFailure ||
       paymentOutcome ||
-      pendingPaymentResponseRef.current ||
-      pendingFailureResponseRef.current
+      pendingPaymentResponse ||
+      pendingFailureResponse
     ) {
       return;
     }
@@ -483,7 +490,6 @@ export default function BookingCheckoutPage() {
       });
 
       razorpay.open();
-      setIsOpeningPayment(false);
     } catch (err) {
       const apiError = err as {
         response?: {
@@ -518,7 +524,7 @@ export default function BookingCheckoutPage() {
     );
   }
 
-  if (error || !property || !availability) {
+  if (error || !property || !availability || !selection) {
     return (
       <div className="min-h-screen bg-background page-wash text-text">
 
@@ -532,10 +538,10 @@ export default function BookingCheckoutPage() {
           </p>
 
           <Link
-            to="/"
+            to={propertyId ? `/stays/${propertyId}` : "/"}
             className="mt-6 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-on-primary"
           >
-            Back to home
+            {propertyId ? "Back to property" : "Back to home"}
           </Link>
         </main>
 
@@ -544,6 +550,7 @@ export default function BookingCheckoutPage() {
     );
   }
 
+  const { checkIn, checkOut, guestCount, quantity, roomTypeId } = selection;
   const data = property.props;
 
   const location = [
@@ -595,7 +602,7 @@ export default function BookingCheckoutPage() {
                 ? "Your payment has been verified and your reservation is confirmed."
                 : paymentOutcome === "REFUND_REQUIRED"
                   ? "Your payment was captured, but the reservation could not be confirmed. Support assistance is required."
-                  : pendingPaymentResponseRef.current
+                  : pendingPaymentResponse
                     ? "Payment was submitted. We are waiting for the server to verify it."
                     : "Your accommodation is temporarily held. Complete payment before the deadline to confirm your reservation."}
             </p>
@@ -659,7 +666,7 @@ export default function BookingCheckoutPage() {
                 Please contact support regarding this payment. Do not attempt
                 another payment for this booking.
               </p>
-            ) : pendingPaymentResponseRef.current ? (
+            ) : pendingPaymentResponse ? (
               <div className="mt-7">
                 <button
                   type="button"
@@ -677,7 +684,7 @@ export default function BookingCheckoutPage() {
                   payment already submitted.
                 </p>
               </div>
-            ) : pendingFailureResponseRef.current ? (
+            ) : pendingFailureResponse ? (
               <div className="mt-7">
                 <button
                   type="button"
@@ -766,6 +773,7 @@ export default function BookingCheckoutPage() {
 
                     <p className="mt-3 text-sm text-text-secondary">
                       {data.basicDetails.propertyType}
+                      {roomTypeId && ` · ${quantity} × ${roomName}`}
                     </p>
                   </div>
                 </div>
@@ -849,7 +857,8 @@ export default function BookingCheckoutPage() {
                   <div className="flex justify-between gap-4">
                     <span className="text-text-secondary">
                       {formatPrice(availability.pricing.nightlyPriceMinor)}
-                      {" "}× {nights} nights
+                      {roomTypeId && ` × ${quantity} ${quantity === 1 ? "room" : "rooms"}`}
+                      {" "}× {nights} {nights === 1 ? "night" : "nights"}
                     </span>
 
                     <span className="font-semibold">
@@ -887,10 +896,24 @@ export default function BookingCheckoutPage() {
                       This stay is available
                     </p>
 
+                    {changed && quote && (
+                      <div className="mb-4 rounded-xl border border-warning p-3 text-sm">
+                        <p role="alert" className="font-semibold">The price has changed since your quote.</p>
+                        <p className="mt-1">
+                          Previous total {formatTripAmount(quote.totalAmountMinor, quote.currency)}.
+                          New total {formatPrice(availability.pricing.totalAmountMinor)}.
+                        </p>
+                        <label className="mt-3 flex items-center gap-2">
+                          <input type="checkbox" checked={acceptedPrice}
+                            onChange={event => setAcceptedPrice(event.target.checked)} />
+                          I accept the updated price
+                        </label>
+                      </div>
+                    )}
                     <button
                       type="button"
                       onClick={handleCreateBooking}
-                      disabled={isCreatingBooking}
+                      disabled={isCreatingBooking || stalePrice || Boolean(changed && !acceptedPrice)}
                       className="w-full rounded-xl bg-primary py-4 text-sm font-bold text-on-primary transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {isCreatingBooking
@@ -905,6 +928,10 @@ export default function BookingCheckoutPage() {
                   </div>
                 )}
 
+                {stalePrice && (
+                  <button type="button" onClick={() => window.location.reload()}
+                    className="mt-3 font-semibold text-primary underline">Refresh checkout</button>
+                )}
                 {bookingError && (
                   <p className="mt-4 text-sm text-red-600">
                     {bookingError}

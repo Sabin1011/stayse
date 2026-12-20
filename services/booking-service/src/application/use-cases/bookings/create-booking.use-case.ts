@@ -19,6 +19,13 @@ export interface CreateBookingInput {
   guestCount: number;
   quantity: number;
   roomTypeId?: string;
+  expectedPricing?: {
+    currency: string;
+    nightlyPriceMinor: number;
+    subtotalMinor: number;
+    cleaningFeeMinor: number;
+    totalAmountMinor: number;
+  };
 }
 
 function calculateNights(checkIn: string, checkOut: string): number {
@@ -41,9 +48,9 @@ function calculateNights(checkIn: string, checkOut: string): number {
 export class CreateBookingUseCase {
   constructor(
     private readonly propertyGateway: PropertyBookingGateway,
-    private readonly resolveInventory: ResolvePropertyInventoryUseCase,
-    private readonly roomTypeRepository: RoomTypeRepository,
-    private readonly bookingRepository: BookingRepository,
+    private readonly resolveInventory: Pick<ResolvePropertyInventoryUseCase, "execute">,
+    private readonly roomTypeRepository: Pick<RoomTypeRepository, "findById">,
+    private readonly bookingRepository: Pick<BookingRepository, "createIfAvailable">,
     private readonly paymentHoldMinutes = 15,
   ) {}
 
@@ -133,18 +140,18 @@ export class CreateBookingUseCase {
       throw new BookingError("Booking amount is too large", "INVALID_AMOUNT");
     }
 
+    // Compare against current inventory before placing the hold. The server owns the amounts.
+    const expected = input.expectedPricing;
+    if (expected && (expected.currency !== inventory.props.currency ||
+      expected.nightlyPriceMinor !== nightlyPriceMinor || expected.subtotalMinor !== subtotalMinor ||
+      expected.cleaningFeeMinor !== cleaningFeeMinor || expected.totalAmountMinor !== subtotalMinor + cleaningFeeMinor)) {
+      throw new BookingError("The price has changed. Refresh checkout to review it.", "PRICE_CHANGED");
+    }
+
     const now = new Date();
     const expiresAt = new Date(
       now.getTime() + this.paymentHoldMinutes * 60_000,
     );
-
-    console.log("BOOKING DATE DEBUG:", {
-        checkIn: input.checkIn,
-        checkInType: typeof input.checkIn,
-        checkOut: input.checkOut,
-        checkOutType: typeof input.checkOut,
-        nights,
-    });
 
     const booking = new Booking({
       id: null,
