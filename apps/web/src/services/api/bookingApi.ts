@@ -44,6 +44,7 @@ export interface CheckAvailabilityResponse {
 // ============================================
 
 export interface CreateBookingInput {
+  expectedPricing?: BookingAvailability["pricing"];
   propertyId: string;
   checkIn: string;
   checkOut: string;
@@ -79,6 +80,13 @@ export interface BookingRecord {
 export interface CreateBookingResponse {
   message: string;
   booking: BookingRecord;
+}
+
+export async function getBookingRoomName(propertyId: string, roomTypeId: string) {
+  const { data } = await axiosInstance.get<{
+    bookingOptions: { roomTypes: { id: string; name: string }[] };
+  }>(`/bookings/inventory/${propertyId}`);
+  return data.bookingOptions.roomTypes.find(room => room.id === roomTypeId)?.name;
 }
 
 export const checkBookingAvailability = async (

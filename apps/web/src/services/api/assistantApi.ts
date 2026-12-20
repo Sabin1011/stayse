@@ -16,6 +16,8 @@ export type StayQuote = {
   propertyId: string;
   title: string;
   roomName: string | null;
+  roomTypeId: string | null;
+  isAvailable: boolean;
   quantity: number;
   guestCount: number;
   checkIn: string;

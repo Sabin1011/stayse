@@ -88,7 +88,8 @@ app.use(
         ROOM_TYPE_NOT_FOUND: HttpStatus.NOT_FOUND,
         BOOKING_NOT_FOUND: HttpStatus.NOT_FOUND,
 
-        // 409 – Duplicate inventory
+        // 409 – Conflict with current inventory
+        PRICE_CHANGED: HttpStatus.CONFLICT,
         INVENTORY_ALREADY_EXISTS: HttpStatus.CONFLICT,
 
         // 502/503 – External service errors
