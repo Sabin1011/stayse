@@ -7,7 +7,7 @@ pnpm --filter properties-service seed:stays --preview
 pnpm --filter properties-service seed:stays
 ```
 
-The first command validates and lists the fixtures without connecting to MongoDB. The second publishes any missing demo stays in `127.0.0.1:27017/stayse_properties`. It uses a separate fictional host ID and local review marker. These stays appear in public searches on the local stack. They have no host login. Addresses and map pins are fictional. Use them for local development only.
+The first command validates and lists the fixtures without connecting to MongoDB. The second publishes any missing demo stays in `127.0.0.1:27017/stayse_properties`. New listings rotate through local MongoDB host accounts, falling back to a fictional host ID when there are none. The importer preserves existing owners and checks the local demo review marker. These stays appear in public searches on the local stack. Addresses and map pins are fictional. Use them for local development only.
 
 ## Add photos in one batch
 
